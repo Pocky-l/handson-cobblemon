@@ -1,0 +1,4 @@
+{
+  "station.pot.plop": {"sounds": ["handson_cobblemon:station/pot/plop1", "handson_cobblemon:station/pot/plop2", "handson_cobblemon:station/pot/plop3"]},
+  "station.pot.slosh": {"sounds": ["handson_cobblemon:station/pot/scoop1", "handson_cobblemon:station/pot/scoop2"]}
+}

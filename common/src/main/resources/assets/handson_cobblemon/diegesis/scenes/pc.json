@@ -1,0 +1,12 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Pocky-l/diegesis/main/docs/schema/scene.schema.json",
+  "$comment": "Cobblemon's PC, anchored at its lower block and turned so that its monitor faces the scene's front (north). The world's PC stays drawn as it is; monitor lies on the monitor's glass (x 2..14, y 18..29 over the lower block, face at z 6), turned so that its own up is towards the camera and its own z upwards: code draws Cobblemon's PC screen there (PcDisplay) and passes strokes, wheel and keys to it. The camera sits a little above the monitor's middle, as a player before it. No blocks are cleared from the view: the monitor is the PC's upper block, which clear_view would take for one standing before the station's own.",
+  "idle_visible": false,
+  "camera": {"position": [8, 26.1, -19.1], "target": [8, 23.5, 6], "fov": 30},
+  "clear_view": {"blocks": false},
+  "interface": {"hide_player": true, "inventory_panel": false, "hover_outline": false},
+  "nodes": [
+    {"id": "monitor", "pos": [8, 23.5, 5.95], "rotation": [-90, 0, 0], "strokes": true,
+      "collider": {"from": [-6, -0.5, -5.5], "to": [6, 0.5, 5.5]}}
+  ]
+}

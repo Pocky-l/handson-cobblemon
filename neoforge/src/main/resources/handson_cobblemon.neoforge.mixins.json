@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.pockyl.handson_cobblemon.neoforge.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "NetworkRegistryMixin"
+  ],
+  "client": [
+    "ClientConfigurationMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

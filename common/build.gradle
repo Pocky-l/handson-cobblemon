@@ -1,0 +1,41 @@
+// The held Pokedex, compiled against plain Minecraft and Cobblemon. Nothing here may use a loader API: that goes through
+// the loader projects.
+plugins {
+    id 'multiloader-common'
+    id 'net.neoforged.moddev'
+}
+
+neoForge {
+    neoFormVersion = neo_form_version
+    parchment {
+        mappingsVersion = parchment_mappings_version
+        minecraftVersion = parchment_minecraft_version
+    }
+}
+
+dependencies {
+    compileOnly 'org.spongepowered:mixin:0.8.5'
+    // WrapOperation and Local; NeoForge and Fabric Loader both ship MixinExtras.
+    compileOnly 'io.github.llamalad7:mixinextras-common:0.4.1'
+    compileOnly("maven.modrinth:cobblemon:${cobblemon_version}") { transitive = false }
+    // Cobblemon's events and its interaction wheel take Kotlin function types; Kotlin itself comes with Cobblemon's loader mod.
+    compileOnly 'org.jetbrains.kotlin:kotlin-stdlib:2.3.20'
+    // The Diegesis API for the stations, from its 1.21.1 worktree's jar (gradle.properties).
+    compileOnly files("../../../mods-1.21.1/diegesis/common/build/libs/diegesis-common-${minecraft_version}-${diegesis_version}.jar")
+}
+
+configurations {
+    commonJava {
+        canBeResolved = false
+        canBeConsumed = true
+    }
+    commonResources {
+        canBeResolved = false
+        canBeConsumed = true
+    }
+}
+
+artifacts {
+    commonJava sourceSets.main.java.sourceDirectories.singleFile
+    commonResources sourceSets.main.resources.sourceDirectories.singleFile
+}

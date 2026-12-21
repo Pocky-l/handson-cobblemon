@@ -1,0 +1,26 @@
+package com.pockyl.handson_cobblemon.neoforge;
+
+import net.minecraft.client.Minecraft;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import com.pockyl.handson_cobblemon.client.ConfigScreen;
+import com.pockyl.handson_cobblemon.net.ModNetwork;
+import com.pockyl.handson_cobblemon.net.ModNetworkClient;
+
+/** The client's half on NeoForge; loaded on the client only. */
+final class NeoForgeClient {
+    private NeoForgeClient() {
+    }
+
+    static void init(ModContainer container) {
+        container.registerExtensionPoint(IConfigScreenFactory.class, (mod, parent) -> new ConfigScreen(parent));
+        ModNetwork.setClient(payload -> {
+            if (Minecraft.getInstance().getConnection() != null) {
+                PacketDistributor.sendToServer(payload);
+            }
+        });
+        ModNetworkClient.init();
+    }
+}

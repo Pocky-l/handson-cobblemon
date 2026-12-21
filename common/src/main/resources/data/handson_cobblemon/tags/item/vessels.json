@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:bowl",
+    "minecraft:glass_bottle",
+    {"id": "cobblemon:unremarkable_teacup", "required": false},
+    {"id": "cobblemon:masterpiece_teacup", "required": false},
+    {"id": "#cobblemon:teacups", "required": false}
+  ]
+}

@@ -1,0 +1,101 @@
+plugins {
+    id 'multiloader-loader'
+    id 'idea'
+    id 'net.neoforged.moddev'
+}
+
+// Patrons in the in-game description.
+apply from: rootProject.file('gradle/supporters.gradle')
+
+neoForge {
+    version = project.neo_version
+
+    parchment {
+        mappingsVersion = project.parchment_mappings_version
+        minecraftVersion = project.parchment_minecraft_version
+    }
+
+    runs {
+        client {
+            client()
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        gameTestServer {
+            type = 'gameTestServer'
+            // Own directory: in run/ it would share the folder with the dev client.
+            gameDirectory = project.file('run/gametest')
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        configureEach {
+            systemProperty 'forge.logging.markers', 'REGISTRIES'
+            logLevel = org.slf4j.event.Level.INFO
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+
+// -Pdevtools: a local driver for scripted screenshots in the dev client (src/devtools, kept out of the repository).
+if (project.hasProperty('devtools')) {
+    sourceSets.main.java.srcDir 'src/devtools/java'
+    neoForge.runs.client.programArguments.addAll('--quickPlaySingleplayer', 'shot', '--width', '1280', '--height', '720')
+}
+
+// Dependencies added to localRuntime are available in dev runs but are not published as dependencies.
+configurations {
+    runtimeClasspath.extendsFrom localRuntime
+}
+
+dependencies {
+    compileOnly("maven.modrinth:cobblemon:${cobblemon_version}") { transitive = false }
+    // Cobblemon's events and its interaction wheel take Kotlin function types; Kotlin itself comes with Cobblemon's loader mod.
+    compileOnly 'org.jetbrains.kotlin:kotlin-stdlib:2.3.20'
+    // The dev client and the game tests run with Cobblemon and the Kotlin it is written in.
+    localRuntime("maven.modrinth:cobblemon:${cobblemon_version}") { transitive = false }
+    localRuntime("maven.modrinth:kotlin-for-forge:${kotlin_for_forge_version}") { transitive = false }
+    // Diegesis' NeoForge jar is in Mojang names: it runs in the dev client as it is, mixins included (gradle.properties).
+    implementation files("../../../mods-1.21.1/diegesis/neoforge/build/libs/diegesis-neoforge-${minecraft_version}-${diegesis_version}.jar")
+}
+
+var generateModMetadata = tasks.register('generateModMetadata', ProcessResources) {
+    var replaceProperties = [
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            neo_version            : neo_version,
+            loader_version_range   : loader_version_range,
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : mod_version,
+            mod_authors            : mod_authors,
+            mod_description        : describeMod('toml'),
+            mod_url                : mod_url,
+            cobblemon_min_version  : cobblemon_min_version,
+            diegesis_version_range : diegesis_version_range,
+    ]
+    inputs.properties replaceProperties
+    expand replaceProperties
+    from 'src/main/templates'
+    into 'build/generated/sources/modMetadata'
+}
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
+
+idea {
+    module {
+        downloadSources = true
+        downloadJavadoc = true
+    }
+}
+
+publishMods {
+    file = tasks.named('jar', Jar).flatMap { it.archiveFile }
+    displayName = "${mod_name} ${mod_version}+${minecraft_version} (NeoForge)"
+    modLoaders.add('neoforge')
+}

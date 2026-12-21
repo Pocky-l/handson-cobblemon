@@ -1,0 +1,11 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Pocky-l/diegesis/main/docs/schema/scene.schema.json",
+  "$comment": "Cobblemon's lectern with a Pokedex, turned so that its reader's side is the scene's front (north). The world's lectern and the open Pokedex lying on it stay drawn as Cobblemon draws them (flat model at (8, 18.72, 8), turned round, tilted 22.5 degrees towards the reader, ground transform). pokedex lies on the device's face, its middle, turned as the device: its own y is the face's normal, x across, z down the page. Code draws the Pokedex screen on the device's two displays there (LecternDisplay) and passes strokes, wheel and keys to it. The camera looks down at the device from the reader's side, 50 degrees down, nearly square to the face.",
+  "idle_visible": false,
+  "camera": {"position": [8, 33.667, -7.604], "target": [8, 16.815, 6.538], "fov": 30},
+  "interface": {"hide_player": true, "inventory_panel": false, "hover_outline": false},
+  "nodes": [
+    {"id": "pokedex", "pos": [8, 16.815, 6.538], "rotation": [22.5, 180, 0], "strokes": true,
+      "collider": {"from": [-4.51, -0.3, -3.02], "to": [4.51, 0.3, 3.02]}}
+  ]
+}

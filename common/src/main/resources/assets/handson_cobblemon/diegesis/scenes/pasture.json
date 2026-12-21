@@ -1,0 +1,12 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Pocky-l/diegesis/main/docs/schema/scene.schema.json",
+  "$comment": "Cobblemon's pasture, anchored at its lower block and turned so that its small monitor faces the scene's front (north). The world's block stays drawn as it is; monitor lies on the monitor's glass (x 3..13, y 19..27 over the lower block, face at z 7), turned so that its own up is towards the camera and its own z upwards: code draws Cobblemon's pasture screen there (PastureDisplay) and passes strokes, wheel and keys to it. The camera sits a little above the glass's middle, close and wide: the screen takes half the window's width, as the PC's does, while the meadow shows round the monitor. No blocks are cleared from the view: the monitor is the pasture's upper block, which clear_view would take for one standing before the station's own.",
+  "idle_visible": false,
+  "camera": {"position": [8, 24.3, -5.5], "target": [8, 23, 7], "fov": 50},
+  "clear_view": {"blocks": false},
+  "interface": {"hide_player": true, "inventory_panel": false, "hover_outline": false},
+  "nodes": [
+    {"id": "monitor", "pos": [8, 23, 6.95], "rotation": [-90, 0, 0], "strokes": true,
+      "collider": {"from": [-5, -0.5, -4], "to": [5, 0.5, 4]}}
+  ]
+}

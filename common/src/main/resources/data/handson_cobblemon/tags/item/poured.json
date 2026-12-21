@@ -1,0 +1,14 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:milk_bucket",
+    "minecraft:water_bucket",
+    "minecraft:honey_bottle",
+    "minecraft:potion",
+    {"id": "cobblemon:medicinal_brew", "required": false},
+    {"id": "#c:drinks/milk", "required": false},
+    {"id": "#c:buckets/milk", "required": false},
+    {"id": "#c:drinks/water", "required": false},
+    {"id": "#c:buckets/water", "required": false}
+  ]
+}

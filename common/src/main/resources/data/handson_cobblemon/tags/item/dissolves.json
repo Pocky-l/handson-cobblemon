@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:sugar",
+    "minecraft:cocoa_beans",
+    {"id": "cobblemon:heal_powder", "required": false},
+    {"id": "#c:flour", "required": false}
+  ]
+}
