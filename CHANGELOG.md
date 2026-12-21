@@ -7,4 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.0.0] - Unreleased
 
 ### Added
-- Initial release.
+- Using the Pokedex raises it in both hands like a tablet: you click, scroll and search right on its two displays with the world still in view.
+- The Pokedex in your hand keeps its screen on the page you left, and held up it breathes, sways and tilts gently after the mouse.
+- You can walk, jump and sneak with the Pokedex up, unless you are typing in its search.
+- Players around see you hold your Pokedex up in both hands, without seeing what is on its screen.
+- Pet Pokemon by hand: right click one with an empty hand to stroke its head, and it sways under your hand and hops with hearts when you let go.
+- Players around see you petting, and a wild Pokemon or your own clicked from a few steps away walks up to your hand.
+- Cobblemon's campfire pot is a station at the fire: lift the lid, drop the ingredients in and scoop the dish out by hand.
+- Dishes served in a bowl, bottle or cup cook without it, and the container is taken from your inventory when you scoop, one per serving.
+- Cobblemon's TM Machine is a station: its whole screen lights up inside the lifted glass lid, and picking a move lays its disc and ingredients in.
+- Cobblemon's PC is a station: your storage opens on the monitor's old desktop, with windows, a start menu and a taskbar.
+- The PC has two little games drawn with your own Pokemon, Pairs and Shadows, and the lead of your party lives on its desktop.
+- A Wiki on the PC opens the official [Cobblemon Wiki](https://wiki.cobblemon.com) live in an old-style browser.
+- Cobblemon's Pasture is a station: its screen opens on the block's small monitor.
+- A Pokedex put on a lectern is read where it lies, right on its displays.
+- The Healing Machine takes your Poke Balls from your hand onto its tray, and they fly back into your hand when the heal is done.
+- Berries, candies, mints and treats are fed from your palm, and your Pokemon eats them in two bites.
+- Medicine is given by hand: potions are sprayed on, drinks held to the mouth and powders shaken out over the head.
+- Evolution items, TMs, Ability Capsules and feathers are pressed to your Pokemon's chest by hand.
+- An item given to hold through Cobblemon's wheel goes from your palm to where your Pokemon wears it, and the old one comes back.
+- Options in game behind the config button in the mod list (on Fabric with [Mod Menu](https://modrinth.com/mod/modmenu)) turn off any mechanic or station.
+- The mod is needed on the server and in every player's game, and a side without it is refused at the join with a clear message.
+- Needs [Diegesis](https://www.curseforge.com/minecraft/mc-mods/diegesis) in every player's game, and on Fabric on the server too.
