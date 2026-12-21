@@ -1,0 +1,343 @@
+package com.pockyl.handson_cobblemon.station;
+
+import com.cobblemon.mod.common.client.gui.pc.PCGUI;
+import com.cobblemon.mod.common.client.gui.pasture.PasturePCGUIConfiguration;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
+
+import java.util.Optional;
+
+import com.pockyl.diegesis.api.client.DiegesisClient;
+import com.pockyl.diegesis.api.client.StationBehavior;
+import com.pockyl.diegesis.api.client.StationView;
+import com.pockyl.diegesis.api.event.SceneEvent;
+import com.pockyl.handson_cobblemon.client.PcDisplay;
+import com.pockyl.handson_cobblemon.client.pc.PcDesktop;
+import com.pockyl.handson_cobblemon.client.pc.PcTube;
+
+/**
+ * The PC at its station: the monitor's tube comes on with an old desktop on it, and the use goes to the server as
+ * Cobblemon's own (it links the PC, turns it on and sends its screen); that screen opens in a window on the desktop instead of
+ * over the world. Every click, drag, wheel turn and key on the monitor goes to the desktop, which passes it to its windows.
+ * Closing the PC's window is Cobblemon's Escape; opening it again from the desktop is the PC's use again. Leaving (Escape, or
+ * turning off from the start menu) ends Cobblemon's screen as its Escape does and switches the tube off.
+ */
+public final class PcBehavior implements StationBehavior, PcDesktop.Host {
+    /** The monitor's glass in the monitor node's pixels: x across, z up. */
+    private static final float GLASS_HALF_WIDTH = 6.0F;
+    private static final float GLASS_HALF_HEIGHT = 5.5F;
+    /** The desktop across the glass's whole width; its shape (360 x 330) is the glass's 12 x 11, so it fills it. */
+    private static final float SCREEN_HALF_HEIGHT = GLASS_HALF_WIDTH * PcDisplay.HEIGHT / PcDisplay.WIDTH;
+    private static final float SCREEN_Y = 0.02F;
+    /** Cobblemon's PC texture (64 x 64) and the switched-off glass on it: the monitor's front, 12 x 11 pixels. */
+    private static final ResourceLocation GLASS = ResourceLocation.fromNamespaceAndPath("cobblemon",
+            "textures/block/functional/pc.png");
+    private static final float[] GLASS_UV = {28.0F / 64.0F, 35.0F / 64.0F, 40.0F / 64.0F, 46.0F / 64.0F};
+    /**
+     * How long the server may take to send the PC's screen before the station gives up (a PC it refused to open), nanoseconds
+     * of the real clock: a screen that comes while the station is being left, or after, is still caught and ended.
+     */
+    private static final long WAIT_NANOS = 2_000_000_000L;
+
+    /** The station waiting for the server's PC screen, at most one. */
+    private static PcBehavior waiting;
+    /** The station whose desktop is being called right now. */
+    private static PcBehavior forwarding;
+
+    private final PcTube tube = new PcTube(GLASS_HALF_WIDTH, SCREEN_HALF_HEIGHT, GLASS, GLASS_UV);
+    private PcDesktop desktop;
+    private BlockPos pos;
+    private float age;
+    private float onAt = -1.0F;
+    private float offAt = -1.0F;
+    private long askedAt;
+    private boolean leaving;
+    /** Cobblemon's screen came at least once since the station opened. */
+    private boolean served;
+    private boolean stroking;
+    private double pointX = -1.0;
+    private double pointY = -1.0;
+    private double strokeX;
+    private double strokeY;
+
+    /**
+     * Called from {@code Minecraft.setScreen}: true when the station takes the change instead. The PC's screen sent for a
+     * station's use goes onto its desktop; the PC's screen closing itself while the station passes it a click closes its window.
+     */
+    public static boolean onSetScreen(Screen next) {
+        if (next == null && forwarding != null) {
+            forwarding.closedByScreen();
+            return true;
+        }
+        if (next instanceof PCGUI gui && !(gui.getConfiguration() instanceof PasturePCGUIConfiguration) && waiting != null
+                && System.nanoTime() - waiting.askedAt < WAIT_NANOS) {
+            PcBehavior station = waiting;
+            waiting = null;
+            station.receive(gui);
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public void onSceneReady(StationView view) {
+        view.node("monitor").ifPresent(node -> node.setPainter(this::paint));
+    }
+
+    @Override
+    public void onOpen(StationView view) {
+        leaving = false;
+        served = false;
+        stroking = false;
+        offAt = -1.0F;
+        onAt = age;
+        pos = view.pos();
+        desktop = PcDisplay.show(new PcDesktop(this));
+        requestStorage();
+    }
+
+    @Override
+    public void requestStorage() {
+        if (desktop == null || leaving) {
+            return;
+        }
+        waiting = this;
+        askedAt = System.nanoTime();
+        desktop.storageRequested();
+        use(pos);
+    }
+
+    @Override
+    public void turnOff() {
+        leave();
+    }
+
+    /** The block's use as vanilla sends it, on the monitor's side: the station's own open kept it from going out. */
+    static void use(BlockPos pos) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.getConnection() == null || minecraft.player == null || pos == null) {
+            return;
+        }
+        Vec3 eye = minecraft.player.getEyePosition();
+        Vec3 center = pos.getCenter();
+        Direction face = Direction.getNearest(eye.x - center.x, 0.0, eye.z - center.z);
+        Vec3 at = center.add(face.getStepX() * 0.5, 0.0, face.getStepZ() * 0.5);
+        minecraft.getConnection().send(new ServerboundUseItemOnPacket(InteractionHand.MAIN_HAND,
+                new BlockHitResult(at, face, pos, false), 0));
+    }
+
+    private void receive(PCGUI gui) {
+        if (leaving || desktop == null) {
+            // Came after the station was left: ended at once, so the PC does not stay linked and on.
+            forward(() -> gui.closeNormally(true));
+            return;
+        }
+        // At the start it is simply there as the picture comes up; opened later, it flies out of its icon.
+        desktop.storageArrived(gui, served || age - onAt > PcTube.OPEN_END);
+        served = true;
+    }
+
+    @Override
+    public void tick(StationView view) {
+        if (desktop != null && !leaving) {
+            forward(desktop::tick);
+        }
+        if (waiting == this && System.nanoTime() - askedAt > WAIT_NANOS) {
+            waiting = null;
+            if (leaving) {
+                return;
+            }
+            if (!served) {
+                // The server answered the station's first use without a PC screen.
+                leave();
+            } else if (desktop != null) {
+                desktop.storageFailed();
+            }
+        }
+    }
+
+    @Override
+    public void frame(StationView view, float dt) {
+        age += dt;
+        point(view);
+    }
+
+    @Override
+    public void onClose(StationView view) {
+        // A screen still on its way stays awaited (WAIT_NANOS) and is ended as it comes (receive).
+        leaving = true;
+        stroking = false;
+        if (desktop != null) {
+            forward(desktop::shutDown);
+        }
+        offAt = age;
+        pointX = -1.0;
+    }
+
+    @Override
+    public boolean holdsBlock(StationView view) {
+        if (offAt >= 0.0F && age - offAt >= PcTube.OFF_END && desktop != null) {
+            PcDisplay.hide(desktop);
+            desktop = null;
+        }
+        return offAt >= 0.0F && age - offAt < PcTube.OFF_END;
+    }
+
+    private void closedByScreen() {
+        if (!leaving && desktop != null) {
+            desktop.storageClosed();
+        }
+    }
+
+    /** The world was left: nothing waits for a screen of it any more. */
+    public static void forget() {
+        waiting = null;
+        forwarding = null;
+    }
+
+    /** Leaves the station as its Escape would. */
+    static void leave() {
+        Screen current = Minecraft.getInstance().screen;
+        if (DiegesisClient.isStationScreen(current)) {
+            current.onClose();
+        }
+    }
+
+    /** Calls into the desktop; a close Cobblemon's screen asks for meanwhile is the station's. */
+    private void forward(Runnable call) {
+        PcBehavior outer = forwarding;
+        forwarding = this;
+        try {
+            call.run();
+        } finally {
+            forwarding = outer;
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // The monitor
+    // ---------------------------------------------------------------------------------------------------------------
+
+    private void paint(PoseStack poseStack, MultiBufferSource buffers, int light) {
+        if (onAt < 0.0F || offAt >= 0.0F && age - offAt >= PcTube.OFF_END) {
+            return;
+        }
+        RenderType picture = desktop != null && PcDisplay.ready() ? PcDisplay.renderType() : null;
+        tube.draw(poseStack, buffers, age - onAt, offAt < 0.0F ? -1.0F : age - offAt, picture, light);
+    }
+
+    /** Where the cursor is on the desktop this frame, GUI pixels, or off it. */
+    private void point(StationView view) {
+        pointX = -1.0;
+        pointY = -1.0;
+        if (desktop != null && !leaving) {
+            Optional<Vector3f> on = view.pointerOn("monitor", SCREEN_Y);
+            if (on.isPresent()) {
+                double sx = (GLASS_HALF_WIDTH - on.get().x) / (2.0F * GLASS_HALF_WIDTH) * PcDisplay.WIDTH;
+                double sy = (SCREEN_HALF_HEIGHT - on.get().z) / (2.0F * SCREEN_HALF_HEIGHT) * PcDisplay.HEIGHT;
+                if (sx >= 0.0 && sx < PcDisplay.WIDTH && sy >= 0.0 && sy < PcDisplay.HEIGHT) {
+                    pointX = sx;
+                    pointY = sy;
+                }
+            }
+        }
+        PcDisplay.pointAt(pointX, pointY);
+    }
+
+    /** The picture is whole and the cursor on it: it takes clicks. */
+    private boolean onScreen() {
+        return desktop != null && !leaving && pointX >= 0.0 && age - onAt >= PcTube.OPEN_END;
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Input
+    // ---------------------------------------------------------------------------------------------------------------
+
+    @Override
+    public void onEvent(StationView view, SceneEvent event) {
+        if (!(event instanceof SceneEvent.Stroke stroke) || !stroke.node().equals("monitor") || desktop == null || leaving) {
+            return;
+        }
+        PcDesktop shown = desktop;
+        switch (stroke.phase()) {
+            case START -> {
+                if (onScreen()) {
+                    stroking = true;
+                    strokeX = pointX;
+                    strokeY = pointY;
+                    double x = pointX;
+                    double y = pointY;
+                    forward(() -> shown.press(x, y, stroke.button()));
+                }
+            }
+            case MOVE -> {
+                if (stroking && onScreen() && (pointX != strokeX || pointY != strokeY)) {
+                    double dx = pointX - strokeX;
+                    double dy = pointY - strokeY;
+                    double x = pointX;
+                    double y = pointY;
+                    forward(() -> shown.drag(x, y, stroke.button(), dx, dy));
+                    strokeX = pointX;
+                    strokeY = pointY;
+                }
+            }
+            case END -> {
+                if (stroking) {
+                    stroking = false;
+                    double x = onScreen() ? pointX : strokeX;
+                    double y = onScreen() ? pointY : strokeY;
+                    forward(() -> shown.release(x, y, stroke.button()));
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
+    @Override
+    public boolean onScroll(StationView view, String node, double amount) {
+        if ("monitor".equals(node) && onScreen()) {
+            PcDesktop shown = desktop;
+            double x = pointX;
+            double y = pointY;
+            forward(() -> shown.scroll(x, y, amount));
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * While a box name or the search is typed into, every key is the PC screen's (Escape leaves the box). Otherwise the arrows
+     * turn the boxes while the PC's window is in front, and Escape and the inventory key are the station's: leaving.
+     */
+    @Override
+    public boolean onKey(StationView view, int keyCode, int scanCode, int modifiers) {
+        if (desktop == null || leaving || !desktop.wantsKey(keyCode)) {
+            return false;
+        }
+        PcDesktop shown = desktop;
+        forward(() -> shown.key(keyCode, scanCode, modifiers));
+        return true;
+    }
+
+    @Override
+    public boolean onChar(StationView view, char character, int modifiers) {
+        if (desktop == null || leaving || !desktop.typing()) {
+            return false;
+        }
+        PcDesktop shown = desktop;
+        forward(() -> shown.type(character, modifiers));
+        return true;
+    }
+}
