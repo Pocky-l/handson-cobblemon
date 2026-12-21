@@ -1,0 +1,50 @@
+modLoader="javafml"
+loaderVersion="${loader_version_range}"
+license="${mod_license}"
+issueTrackerURL="${mod_url}/issues"
+
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+authors="${mod_authors}"
+displayURL="${mod_url}"
+logoFile="logo.png"
+description='''${mod_description}'''
+# Needed on the server and on the client: its payloads are not optional, so NeoForge refuses a side without them.
+
+[[dependencies.${mod_id}]]
+    modId="neoforge"
+    type="required"
+    versionRange="[${neo_version},)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    type="required"
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="BOTH"
+
+# Both sides work with Cobblemon's Pokemon, items and blocks.
+[[dependencies.${mod_id}]]
+    modId="cobblemon"
+    type="required"
+    versionRange="[${cobblemon_min_version},)"
+    ordering="AFTER"
+    side="BOTH"
+
+# The stations are Diegesis menu stations, drawn and worked on the client; the server has nothing of Diegesis to run.
+[[dependencies.${mod_id}]]
+    modId="diegesis"
+    type="required"
+    versionRange="${diegesis_version_range}"
+    ordering="AFTER"
+    side="CLIENT"
+
+[[mixins]]
+config="${mod_id}.mixins.json"
+
+[[mixins]]
+config="${mod_id}.neoforge.mixins.json"
