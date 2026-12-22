@@ -13,8 +13,16 @@
   "nodes": [
     {"id": "pot", "pos": [8, 7, 8], "pickable": false,
      "visual": {"block": "cobblemon:campfire_pot_red[facing=north,open=true,occupied=false]", "lit_as_block": true}},
-    {"id": "broth", "pickable": false, "tank": {"tank": "broth", "inner": {"from": [3, 8, 3], "to": [13, 13, 13]}}},
+    {"id": "broth", "pickable": false, "tank": {"tank": "broth", "inner": {"from": [3, 8, 3], "to": [13, 13, 13]}},
+     "children": [
+       {"id": "ladle", "$comment": "For tracked hands (VR) only, while the lid is off: stands in the pot leaning on the rim at the cook's right, is taken by its handle and moves the soup, nothing else. Its origin is the foot of its cup. A child of the broth, so that it goes back into the pot wherever it is let go.",
+        "pos": [6.8, 8.6, 9.5], "rotation": [0, 0, 20], "hidden": true, "strokes": true,
+        "visual": {"model": "handson_cobblemon:diegesis/pot_ladle", "anchor": [8, 0, 8]},
+        "collider": {"from": [-4.5, 5, -2.5], "to": [0.5, 16.5, 2.5]}}
+     ]},
     {"id": "mouth", "takes_items": true, "collider": {"from": [3, 10, 3], "to": [13, 14.5, 13]}},
+    {"id": "hands_in", "$comment": "The open pot for tracked hands (VR): what is let go or thrown over it falls in here, a hand that shuts in it takes what floats nearest. Enabled by code only while hands work the pot; the mouse has mouth.",
+     "drop_zone": "grid", "collider": {"from": [3, 8.5, 3], "to": [13, 16, 13]}},
     {"id": "cell_0", "pos": [8, 11, 8], "slot": {"slot": "grid[0]", "size": 3.2, "counts": "hover", "highlight": false}},
     {"id": "cell_1", "pos": [8, 11, 8], "slot": {"slot": "grid[1]", "size": 3.2, "counts": "hover", "highlight": false}},
     {"id": "cell_2", "pos": [8, 11, 8], "slot": {"slot": "grid[2]", "size": 3.2, "counts": "hover", "highlight": false}},

@@ -579,6 +579,118 @@ public final class StationGameTests {
         });
     }
 
+    /**
+     * A vessel dipped by a tracked hand: it alone pays for its serving, one for one. A vessel the player has not, one the dish is not
+     * served in, and a stack on the cursor take nothing and cost nothing; the last serving goes with the last bottle.
+     */
+    @GameTest(template = "empty", timeoutTicks = 300)
+    public static void aDippedVesselPaysForItsOwnServing(GameTestHelper helper) {
+        BlockPos at = new BlockPos(1, 1, 1);
+        CampfireBlockEntity campfire = potOnCampfire(helper, at);
+        campfire.setItem(1, new ItemStack(item("cobblemon:pep_up_flower")));
+        campfire.setItem(2, new ItemStack(Items.BONE_MEAL));
+        campfire.setItem(3, new ItemStack(item("cobblemon:liechi_berry")));
+        helper.runAfterDelay(cookingTicks(), () -> {
+            Item xAttack = item("cobblemon:x_attack");
+            helper.assertTrue(campfire.getItem(0).is(xAttack) && owed(campfire) == 4, "the pot made " + campfire.getItem(0));
+            ServerPlayer player = cook(helper, at);
+            Inventory inventory = player.getInventory();
+            AbstractContainerMenu menu = campfire.createMenu(1, inventory, player);
+            player.containerMenu = menu;
+            PotScoop.Payload bottle = PotScoop.Payload.into(Items.GLASS_BOTTLE);
+            PotScoop.onScoop(bottle, player);
+            inventory.setItem(12, new ItemStack(Items.BOWL, 2));
+            PotScoop.onScoop(bottle, player);
+            PotScoop.onScoop(PotScoop.Payload.into(Items.BOWL), player);
+            PotScoop.onScoop(PotScoop.Payload.into(Items.AIR), player);
+            helper.assertTrue(campfire.getItem(0).getCount() == 4 && owed(campfire) == 4 && inventory.countItem(xAttack) == 0
+                    && inventory.countItem(Items.BOWL) == 2 && menu.getCarried().isEmpty(), "with no bottle the pot kept "
+                    + campfire.getItem(0) + ", the cook " + inventory.countItem(Items.BOWL) + " bowls and " + menu.getCarried());
+            inventory.setItem(3, new ItemStack(Items.GLASS_BOTTLE, 3));
+            menu.setCarried(new ItemStack(Items.STICK, 5));
+            PotScoop.onScoop(bottle, player);
+            helper.assertTrue(menu.getCarried().is(Items.STICK) && menu.getCarried().getCount() == 5 && campfire.getItem(0).getCount() == 4
+                    && inventory.countItem(Items.GLASS_BOTTLE) == 3, "sticks on the cursor scooped");
+            menu.setCarried(ItemStack.EMPTY);
+            for (int scoop = 1; scoop <= 4; scoop++) {
+                PotScoop.onScoop(bottle, player);
+                int served = Math.min(scoop, 3);
+                helper.assertTrue(inventory.countItem(xAttack) == served && inventory.countItem(Items.GLASS_BOTTLE) == 3 - served
+                        && campfire.getItem(0).getCount() == 4 - served && owed(campfire) == 4 - served && menu.getCarried().isEmpty(),
+                        "dip " + scoop + " left " + inventory.countItem(Items.GLASS_BOTTLE) + " bottles, " + inventory.countItem(xAttack)
+                                + " servings and " + campfire.getItem(0) + " in the pot");
+            }
+            leave(player, menu);
+            helper.succeed();
+        });
+    }
+
+    /** A dish that came paid costs no second vessel by a dip; with no room left its serving is on the cursor, not lost. */
+    @GameTest(template = "empty", timeoutTicks = 300)
+    public static void aDipIntoAPaidDishCostsNothing(GameTestHelper helper) {
+        BlockPos at = new BlockPos(1, 1, 1);
+        CampfireBlockEntity campfire = potOnCampfire(helper, at);
+        Item antidote = item("cobblemon:antidote");
+        campfire.setItem(CampfireBlockEntity.RESULT_SLOT, new ItemStack(antidote, 2));
+        ServerPlayer player = cook(helper, at);
+        Inventory inventory = player.getInventory();
+        AbstractContainerMenu menu = campfire.createMenu(1, inventory, player);
+        player.containerMenu = menu;
+        helper.assertTrue(owed(campfire) == 0, "a dish put in owes " + owed(campfire));
+        inventory.setItem(3, new ItemStack(Items.GLASS_BOTTLE, 2));
+        PotScoop.onScoop(PotScoop.Payload.into(Items.GLASS_BOTTLE), player);
+        helper.assertTrue(inventory.countItem(antidote) == 1 && inventory.countItem(Items.GLASS_BOTTLE) == 2 && menu.getCarried().isEmpty()
+                && campfire.getItem(0).getCount() == 1, "the paid serving left " + inventory.countItem(Items.GLASS_BOTTLE) + " bottles");
+        inventory.clearContent();
+        for (int i = 0; i < inventory.items.size(); i++) {
+            inventory.setItem(i, new ItemStack(Items.STICK, 64));
+        }
+        inventory.setItem(3, new ItemStack(Items.GLASS_BOTTLE, 2));
+        PotScoop.onScoop(PotScoop.Payload.into(Items.GLASS_BOTTLE), player);
+        helper.assertTrue(menu.getCarried().is(antidote) && inventory.countItem(Items.GLASS_BOTTLE) == 2 && campfire.getItem(0).isEmpty(),
+                "with no room the cook has " + menu.getCarried() + " and " + inventory.countItem(Items.GLASS_BOTTLE) + " bottles");
+        leave(player, menu);
+        helper.succeed();
+    }
+
+    /** The tea is served in the vessel that was dipped, whatever else the cook has selected. */
+    @GameTest(template = "empty", timeoutTicks = 300)
+    public static void teaIsServedInTheVesselThatWasDipped(GameTestHelper helper) {
+        BlockPos at = new BlockPos(1, 1, 1);
+        CampfireBlockEntity campfire = potOnCampfire(helper, at);
+        campfire.setItem(1, new ItemStack(Items.WATER_BUCKET));
+        helper.runAfterDelay(cookingTicks(), () -> {
+            Item tea = item("cobblemon:sinister_tea");
+            Item cup = item("cobblemon:masterpiece_teacup");
+            helper.assertTrue(campfire.getItem(0).is(tea) && owed(campfire) == 3, "the pot made " + campfire.getItem(0));
+            ServerPlayer player = cook(helper, at);
+            Inventory inventory = player.getInventory();
+            inventory.selected = 0;
+            inventory.setItem(0, new ItemStack(cup));
+            inventory.setItem(10, new ItemStack(Items.BOWL));
+            AbstractContainerMenu menu = campfire.createMenu(1, inventory, player);
+            player.containerMenu = menu;
+            PotScoop.onScoop(PotScoop.Payload.into(Items.BOWL), player);
+            helper.assertTrue(inventory.countItem(cup) == 1 && inventory.countItem(Items.BOWL) == 0 && servedIn(inventory, tea, Items.BOWL) == 1,
+                    "a dipped bowl left " + inventory.countItem(cup) + " cups and " + inventory.countItem(Items.BOWL) + " bowls");
+            PotScoop.onScoop(PotScoop.Payload.into(cup), player);
+            helper.assertTrue(inventory.countItem(cup) == 0 && servedIn(inventory, tea, cup) == 1 && campfire.getItem(0).getCount() == 1
+                    && owed(campfire) == 1, "a dipped cup left " + campfire.getItem(0) + " in the pot");
+            leave(player, menu);
+            helper.succeed();
+        });
+    }
+
+    private static int servedIn(Inventory inventory, Item dish, Item vessel) {
+        int count = 0;
+        for (ItemStack stack : inventory.items) {
+            if (stack.is(dish) && PotVessels.servedIn(stack) == vessel) {
+                count += stack.getCount();
+            }
+        }
+        return count;
+    }
+
     private static int cookingTicks() {
         return CampfireBlockEntity.COOKING_TOTAL_TIME / CampfireBlockEntity.COOKING_PROGRESS_PER_TICK + 10;
     }

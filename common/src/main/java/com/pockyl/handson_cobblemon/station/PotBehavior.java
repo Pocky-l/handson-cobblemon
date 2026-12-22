@@ -19,6 +19,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
@@ -36,15 +37,19 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.joml.Vector3fc;
 
 import com.pockyl.diegesis.api.client.DiegesisClient;
 import com.pockyl.diegesis.api.client.DiegesisParticles;
+import com.pockyl.diegesis.api.client.HandFeel;
 import com.pockyl.diegesis.api.client.MenuAccess;
 import com.pockyl.diegesis.api.client.MeshShape;
 import com.pockyl.diegesis.api.client.NodeView;
 import com.pockyl.diegesis.api.client.StationBehavior;
 import com.pockyl.diegesis.api.client.StationView;
+import com.pockyl.diegesis.api.client.TrackedHand;
 import com.pockyl.diegesis.api.event.SceneEvent;
 import com.pockyl.diegesis.api.scene.Visual;
 import com.pockyl.handson_cobblemon.HandsOnCobblemon;
@@ -137,6 +142,8 @@ final class PotBehavior implements StationBehavior {
     private static final float LID_REST_Z = 15.3F - 13.0F;
     private static final float LID_REST_Y = 7.03F - 12.0F;
     private static final float LID_STAND = 78.0F;
+    /** The lid's origin in the scene: the middle of its underside's back edge. */
+    private static final Vector3f LID_HOME = new Vector3f(8.0F, 12.0F, 13.0F);
     /** While it cooks the lid lets steam out under its front edge now and then, lifting it a hair. */
     private static final float RATTLE_EVERY = 1.6F;
     private static final float RATTLE_TIME = 0.3F;
@@ -226,6 +233,22 @@ final class PotBehavior implements StationBehavior {
     private static final float OFFER_LIFT = 1.5F;
     private static final Vector3f SCOOP_ORIGIN = new Vector3f(8.0F, 8.0F, 8.0F);
     private static final float SCOOP_BASE = 0.3F;
+
+    /**
+     * Worked by tracked hands (VR). What a hand brought is in the soup where the hand left it, after this long; the book's things set
+     * off no further from the pot's middle than this (pixels), wherever the headset looks. A hand this near to what floats takes
+     * that and not what sank. The serving scooped into a vessel is waited for this long before the next.
+     */
+    private static final float BROUGHT_TIME = 0.001F;
+    private static final float FROM_COOK = 20.0F;
+    private static final float HAND_ON_FLOATER = 2.3F;
+    private static final float SCOOP_WAIT = 1.0F;
+    /** The ladle: what floats keeps this far off its foot, rings and sloshes come from it this often. */
+    private static final float LADLE_PUSH = 2.2F;
+    private static final float LADLE_PUSH_RATE = 10.0F;
+    private static final float LADLE_RING = 0.09F;
+    private static final float LADLE_RING_STRENGTH = 0.17F;
+    private static final float LADLE_SLOSH = 0.85F;
 
     /** The one this client works at, for its book. */
     private static PotBehavior worked;
@@ -320,6 +343,21 @@ final class PotBehavior implements StationBehavior {
     private final Vector3f scoopAt = new Vector3f();
     private KitchenMotions.Dip dip;
 
+    /** Tracked hands (VR): the lid in one, the soup taken round by the ladle, its foot when it is in the soup. */
+    private final PotLidHand lidHand = new PotLidHand();
+    private final PotStir stir = new PotStir();
+    private Vector3f ladleFoot;
+    private float ladleRing;
+    private float ladleSlosh;
+    /** What was dropped in last was in the soup already as it came (dipped, poured or fallen in from a hand), not let go over it. */
+    private boolean dropInSoup;
+    /** Where the hand that lets go of something over the pot is, while it is laid in. */
+    private Vector3f lettingGoAt;
+    /** A serving to ask for once the clicks around the dip are over; until its answer, and how much soup there was. */
+    private PotScoop.Payload scoopNext;
+    private float scoopWait;
+    private int scoopFrom;
+
     private boolean here;
     private int drawnDial = -1;
     private ItemStack shownDish = ItemStack.EMPTY;
@@ -382,6 +420,12 @@ final class PotBehavior implements StationBehavior {
         dip = null;
         offeredItem = null;
         brothShown = false;
+        lidHand.drop();
+        stir.still();
+        ladleFoot = null;
+        for (String node : List.of("hands_in", "ladle")) {
+            view.node(node).ifPresent(found -> found.setEnabled(false));
+        }
         view.setInventoryFilter(this::shown);
         for (int i = 0; i < CELL_NODES.length; i++) {
             int index = i;
@@ -465,6 +509,9 @@ final class PotBehavior implements StationBehavior {
             view.releaseNode();
             holdingLid = false;
         }
+        lidHand.drop();
+        scoopNext = null;
+        scoopWait = 0.0F;
     }
 
     /** The pot's recipes, their ingredients and vessels: read again only when the recipes are (a reload, another world). */
@@ -564,10 +611,19 @@ final class PotBehavior implements StationBehavior {
 
     @Override
     public boolean onItemClick(StationView view, String node, ItemStack stack, int button, boolean shift) {
-        boolean pot = node.equals("mouth") || node.equals("lid") || node.startsWith("cell_") || node.startsWith("spice_");
+        boolean pot = node.equals("mouth") || node.equals("hands_in") || node.equals("lid")
+                || node.startsWith("cell_") || node.startsWith("spice_");
         CookingPotMenu menu = menu(view);
         if (!pot || menu == null || stack.isEmpty() || standingNode(node)) {
             return false;
+        }
+        boolean byHand = byHand(view);
+        if (byHand && node.equals("lid")) {
+            // A thing let go on the lid: only a hand takes the lid off or puts it on.
+            if (covered(view, menu)) {
+                knock(view);
+            }
+            return true;
         }
         if (covered(view, menu)) {
             // The lid comes off first, also with something in the hand; nothing goes in through it.
@@ -582,6 +638,12 @@ final class PotBehavior implements StationBehavior {
             putLidOn(view, menu);
             return true;
         }
+        if (byHand && scoopsWith(view, stack)) {
+            // The real vessel went into the soup: nothing is drawn dipping, its serving comes into the fist that holds it.
+            scoopNext = PotScoop.Payload.into(stack.getItem());
+            scooped(view, underHand(view, stack));
+            return true;
+        }
         if (scoopsWith(view, stack)) {
             // A vessel on the cursor clicked on the soup is dipped in, as Delight's bowl: it comes up full, to the inventory.
             scoopAt(view, stack.getItem(), view.cursorOn(soupSurface() + OFFER_LIFT));
@@ -591,7 +653,8 @@ final class PotBehavior implements StationBehavior {
             refuse(view);
             return true;
         }
-        dropAt = view.cursorOn(DROP_HEIGHT).orElse(null);
+        dropAt = byHand ? broughtByHand(view, stack) : view.cursorOn(DROP_HEIGHT).orElse(null);
+        dropInSoup = byHand && lettingGoAt == null;
         dropAge = 0.0F;
         if (!putIn(view, menu, button == 1 && !shift)) {
             refuse(view);
@@ -913,7 +976,7 @@ final class PotBehavior implements StationBehavior {
         float before = lid;
         lid = target > lid ? Math.min(target, lid + dt / LID_TIME) : Math.max(target, lid - dt / LID_TIME);
         boolean moving = lid != target;
-        if (moving && !holdingLid && menu != null && view.isFocused()) {
+        if (moving && !holdingLid && menu != null && view.isFocused() && !byHand(view)) {
             holdingLid = view.holdNode("lid");
         } else if (!moving && holdingLid) {
             view.releaseNode();
@@ -971,11 +1034,255 @@ final class PotBehavior implements StationBehavior {
         float z = LID_OUT * out + (LID_REST_Z - LID_OUT) * away;
         float y = LID_UP * out + (LID_REST_Y - LID_UP) * down + 0.6F * Mth.sin(Mth.PI * swing) + KNOCK_LIFT * knocked;
         float angle = LID_STAND * swing + RATTLE_DEGREES * lift + KNOCK_DEGREES * knocked;
+        Vector3f place = new Vector3f(LID_HOME).add(0.0F, y, z);
+        if (!lidHand.isHeld()) {
+            lidHand.rest(dt, place, new Quaternionf().rotationX(angle * Mth.DEG_TO_RAD));
+        }
+        boolean byHand = lidHand.isHeld() || lidHand.at().distanceSquared(place) > 1.0e-4F;
         view.node("lid").ifPresent(node -> {
-            node.moveTo(0.0F, y, z, 0.0F);
-            node.rotateTo(angle, 0.0F, 0.0F, 0.0F);
-            node.setEnabled(menu != null && working(view));
+            if (byHand) {
+                Vector3fc at = lidHand.at();
+                Vector3f turn = lidHand.turn().getEulerAnglesYXZ(new Vector3f()).mul(Mth.RAD_TO_DEG);
+                node.moveTo(at.x() - LID_HOME.x, at.y() - LID_HOME.y, at.z() - LID_HOME.z, 0.0F);
+                node.rotateTo(turn.x, turn.y, turn.z, 0.0F);
+            } else {
+                node.moveTo(0.0F, y, z, 0.0F);
+                node.rotateTo(angle, 0.0F, 0.0F, 0.0F);
+            }
+            node.setEnabled(menu != null && working(view) && !lidHand.isPulled());
         });
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // Tracked hands (VR)
+    // ---------------------------------------------------------------------------------------------------------------
+
+    /** Whether tracked hands work the pot (standing VR): with the mouse, and in seated VR, never. */
+    private static boolean byHand(StationView view) {
+        return view.trackedHand().isPresent() || view.trackedHand(InteractionHand.OFF_HAND).isPresent();
+    }
+
+    @Override
+    public boolean wantsHand(StationView view, InteractionHand hand) {
+        return lidHand.passes(view, hand);
+    }
+
+    /** A hand shut: on the lid, which stays in it, or in the soup, out of which it comes with a serving or with what sank. */
+    @Override
+    public boolean onHandGrip(StationView view, InteractionHand hand, String node) {
+        CookingPotMenu menu = menu(view);
+        TrackedHand tracked = view.trackedHand(hand).orElse(null);
+        if (menu == null || !working(view) || tracked == null) {
+            return false;
+        }
+        if (lidHand.passes(view, hand) || "lid".equals(node) && !lidHand.isHeld()) {
+            lidHand.grip(view, hand);
+            view.feelHand(hand, HandFeel.POP, 1.0F);
+            return true;
+        }
+        Vector3fc palm = tracked.position();
+        if (!"hands_in".equals(node) || covered(view, menu) || !PotReach.inSoup(palm.x(), palm.y(), palm.z(), soupSurface())
+                || atFloater(palm)) {
+            return false;
+        }
+        return reachIn(view, hand, new Vector3f(palm));
+    }
+
+    /** Whether something floats right at the palm: the library takes that into the fist, as out of any slot. */
+    private boolean atFloater(Vector3fc palm) {
+        float x = palm.x() - 8.0F;
+        float z = palm.z() - 8.0F;
+        if (!result.isEmpty() && !isServedInVessel(result) && Math.hypot(x, z) < HAND_ON_FLOATER) {
+            return true;
+        }
+        for (Floater floater : floaters.values()) {
+            if (Math.hypot(x - floater.x, z - floater.z) < HAND_ON_FLOATER) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * An empty hand shut in the soup: a serving in a vessel out of the inventory, the one the mouse is offered, comes up in the fist;
+     * else the last of what sank does. What the server gives is in the inventory either way, the fist only holds it.
+     */
+    private boolean reachIn(StationView view, InteractionHand hand, Vector3f palm) {
+        int last = -1;
+        for (int i = 0; i < cells.length; i++) {
+            if (sunkCell[i]) {
+                last = i;
+            }
+        }
+        boolean soup = isServedInVessel(result);
+        if (!soup && last < 0) {
+            return false;
+        }
+        if (handsBusy() || scoopNext != null || scoopWait > 0.0F) {
+            return true;
+        }
+        if (soup) {
+            Item vessel = soupVessel(view, ItemStack.EMPTY);
+            if (vessel == null) {
+                refuse(view);
+                view.feelHand(hand, HandFeel.BUMP, 0.6F);
+                return true;
+            }
+            boolean paid = CampfirePots.owedVessels(CampfirePots.at(view.level(), view.pos())) < result.getCount();
+            scoopNext = paid ? new PotScoop.Payload(false) : PotScoop.Payload.into(vessel);
+            view.takeIntoHand(hand, result.copyWithCount(1));
+        } else {
+            view.takeIntoHand(hand, cells[last].copy());
+            view.menu().click(last + 1, 0, ClickType.QUICK_MOVE);
+        }
+        scooped(view, palm);
+        view.feelHand(hand, HandFeel.THICK, 1.0F);
+        return true;
+    }
+
+    /** What a vessel or a hand lifted out of the soup leaves behind it: a ring, drops, a slosh. */
+    private void scooped(StationView view, Vector3f at) {
+        Vector3f from = inside(at);
+        view.node("broth").ifPresent(node -> node.ripple(from.x, from.z, 0.5F));
+        view.spawnParticles(DiegesisParticles.DROPLET, new Vector3f(from.x, soupSurface() + 0.3F, from.z),
+                new Vector3f(0.0F, 4.0F, 0.0F), 1.2F, 4, 0);
+        view.playSound(SLOSH, "broth", 0.45F, 1.1F);
+    }
+
+    /** The point moved inside the pot's walls. */
+    private static Vector3f inside(Vector3f at) {
+        return new Vector3f(Mth.clamp(at.x, 8.0F - ROOM, 8.0F + ROOM), at.y, Mth.clamp(at.z, 8.0F - ROOM, 8.0F + ROOM));
+    }
+
+    /** Asks the server for the scooped serving: a frame after the dip, whose clicks have put the vessels back by then. */
+    private void scoopFrame(StationView view, float dt) {
+        scoopWait -= dt;
+        if (scoopWait > 0.0F && result.getCount() != scoopFrom) {
+            scoopWait = 0.0F;
+        }
+        if (scoopNext != null) {
+            if (view.menu() != null) {
+                ModNetwork.sendToServer(scoopNext);
+                scoopWait = SCOOP_WAIT;
+                scoopFrom = result.getCount();
+            }
+            scoopNext = null;
+        }
+    }
+
+    /**
+     * A hand opened over the open pot with a liquid, an egg or sugar in it: that goes in at once, and is poured, cracked or shaken out
+     * from where the hand was. Anything else falls into the pot by itself.
+     */
+    @Override
+    public boolean onHandLetGo(StationView view, InteractionHand hand, ItemStack stack) {
+        CookingPotMenu menu = menu(view);
+        TrackedHand tracked = view.trackedHand(hand).orElse(null);
+        if (menu == null || !working(view) || tracked == null || covered(view, menu) || isVessel(stack) || !usable(stack)
+                || !KitchenTags.sinks(stack)) {
+            return false;
+        }
+        Vector3fc palm = tracked.position();
+        if (!PotReach.overPot(palm.x(), palm.y(), palm.z())) {
+            return false;
+        }
+        lettingGoAt = new Vector3f(palm);
+        try {
+            return view.layFromHand(hand, "hands_in", stack.getCount()) > 0;
+        } finally {
+            lettingGoAt = null;
+        }
+    }
+
+    /** Where a tracked hand brought what goes in now: where it lets go of it, else in the soup under the hand. */
+    private Vector3f broughtByHand(StationView view, ItemStack stack) {
+        return lettingGoAt != null ? new Vector3f(lettingGoAt) : underHand(view, stack);
+    }
+
+    /** The soup's surface under the fist that holds the thing; under the hand that worked last for one that fell out of it. */
+    private Vector3f underHand(StationView view, ItemStack stack) {
+        for (InteractionHand hand : InteractionHand.values()) {
+            TrackedHand tracked = view.trackedHand(hand).orElse(null);
+            if (tracked != null && view.inFist(hand).is(stack.getItem())) {
+                return inside(new Vector3f(tracked.position().x(), soupSurface(), tracked.position().z()));
+            }
+        }
+        return inside(view.cursorOn(soupSurface()).orElse(new Vector3f(8.0F, soupSurface(), 8.0F)));
+    }
+
+    /** Where what comes from the cook sets off: the bottom of the view; from a headset, which may look anywhere, not far off. */
+    private static Optional<Vector3f> fromCook(StationView view, float across, float height) {
+        Optional<Vector3f> from = view.screenOn(across, 0.97F, height);
+        if (!byHand(view)) {
+            return from;
+        }
+        return from.map(at -> {
+            Vector3f way = new Vector3f(at.x - 8.0F, 0.0F, at.z - 8.0F);
+            if (way.length() > FROM_COOK) {
+                way.normalize(FROM_COOK);
+            }
+            return new Vector3f(8.0F + way.x, height, 8.0F + way.z);
+        });
+    }
+
+    /** The lid in a hand: pulled, it is off; let go over the pot it is on, anywhere else it goes to its stand. */
+    private void lidHandFrame(StationView view, float dt, CookingPotMenu menu) {
+        InteractionHand hand = lidHand.hand();
+        boolean pulled = lidHand.isPulled();
+        PotLidHand.LetGo letGo = lidHand.frame(view, dt);
+        if (menu == null) {
+            return;
+        }
+        if (lidHand.isPulled() && !pulled && covered(view, menu)) {
+            takeLidOff(view, menu);
+        }
+        if (letGo == PotLidHand.LetGo.CLICK) {
+            onEvent(view, new SceneEvent.Click("lid", 0));
+        } else if (letGo == PotLidHand.LetGo.ON_POT) {
+            putLidOn(view, menu);
+            // Straight down out of the hand, not round by its stand.
+            lid = 0.0F;
+            view.feelHand(hand, HandFeel.KNOCK, 0.7F);
+        } else if (letGo == PotLidHand.LetGo.BESIDE) {
+            view.feelHand(hand, HandFeel.THUD, 0.5F);
+        }
+    }
+
+    /**
+     * The ladle, there for tracked hands while the pot is open: the library carries it, keeps its foot inside the walls and lets the
+     * hand feel the soup; here the soup goes round after it. Nothing is told to the server: it changes no cooking.
+     */
+    private void ladleFrame(StationView view, float dt, boolean open) {
+        ladleFoot = null;
+        NodeView ladle = view.node("ladle").orElse(null);
+        if (ladle == null) {
+            return;
+        }
+        boolean held = view.isHeldByHand("ladle");
+        boolean shown = held || open && lid > 0.5F && byHand(view);
+        ladle.setVisible(shown);
+        ladle.setEnabled(shown);
+        Vector3f foot = held ? ladle.scenePosition() : new Vector3f(8.0F, 0.0F, 8.0F);
+        boolean inSoup = held && broth > 0.4F && PotReach.inSoup(foot.x, foot.y, foot.z, soupSurface() - 2.0F);
+        float moved = stir.feed(foot.x - 8.0F, foot.z - 8.0F, inSoup, dt);
+        ladleRing -= dt;
+        ladleSlosh -= dt;
+        if (!inSoup) {
+            return;
+        }
+        ladleFoot = foot;
+        if (moved <= 0.0F) {
+            return;
+        }
+        view.node("broth").ifPresent(node -> node.leaveWake(foot.x, foot.z));
+        if (ladleRing <= 0.0F && moved > 0.01F) {
+            ladleRing = LADLE_RING;
+            view.node("broth").ifPresent(node -> node.ripple(foot.x, foot.z, LADLE_RING_STRENGTH));
+        }
+        if (ladleSlosh <= 0.0F && stir.swirl() > 0.15F) {
+            ladleSlosh = LADLE_SLOSH;
+            view.playSound(SLOSH, "broth", 0.12F + 0.2F * stir.swirl(), 0.8F + 0.1F * view.level().random.nextFloat());
+        }
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -991,6 +1298,7 @@ final class PotBehavior implements StationBehavior {
         showPot(view, pot == null ? null : CampfirePots.color(pot));
         turnFrame(view, dt);
         if (pot == null || color == null) {
+            view.node("hands_in").ifPresent(node -> node.setEnabled(false));
             Arrays.fill(cells, ItemStack.EMPTY);
             result = ItemStack.EMPTY;
             floaters.clear();
@@ -1008,13 +1316,17 @@ final class PotBehavior implements StationBehavior {
         result = working ? menu.getSlot(CampfireBlockEntity.RESULT_SLOT).getItem() : CampfirePots.result(pot);
         boolean cooking = CampfirePots.cooking(view.level().getBlockState(view.pos()));
         boolean hot = brothWanted();
+        lidHandFrame(view, dt, menu);
         lidFrame(view, dt, menu, cooking, hot && broth > 0.5F);
+        ladleFrame(view, dt, menu != null && working && !covered(view, menu));
         brothFrame(view, dt, pot, cooking);
         sinkFrame(view, dt, menu);
         floatFrame(view, dt, menu);
         badgeFrame(view, menu);
         boolean open = menu != null && !covered(view, menu);
         view.node("mouth").ifPresent(node -> node.setEnabled(working && open && !menu.getCarried().isEmpty()));
+        view.node("hands_in").ifPresent(node -> node.setEnabled(working && open && byHand(view)));
+        scoopFrame(view, dt);
         settled = true;
     }
 
@@ -1193,7 +1505,7 @@ final class PotBehavior implements StationBehavior {
             node.setAgitation(cooking ? 0.12F : 0.03F);
             node.setMottle(0.35F);
             node.setEdgeBoil(cooking ? 0.9F : thick ? 0.55F : 0.3F);
-            node.setCurrent(0.0F);
+            node.setCurrent(stir.current());
         });
         boolean open = lid > 0.5F;
         // While the broth is up (also a soup scooped low); level is at most BROTH_FILL, so it was never compared with 0.9.
@@ -1365,7 +1677,7 @@ final class PotBehavior implements StationBehavior {
                     coming.arrive = 0.0F;
                     coming.arriveTime = VESSEL_ARRIVE;
                     coming.from = dropAge < 0.6F && dropAt != null ? new Vector3f(dropAt.x - 8.0F, dropAt.y - 11.0F, dropAt.z - 8.0F)
-                            : view.screenOn(0.5F, 0.97F, DROP_HEIGHT).map(at -> new Vector3f(at.x - 8.0F, at.y - 11.0F, at.z - 8.0F))
+                            : fromCook(view, 0.5F, DROP_HEIGHT).map(at -> new Vector3f(at.x - 8.0F, at.y - 11.0F, at.z - 8.0F))
                                     .orElse(new Vector3f(WAIT.x, WAIT.y + 6.0F, WAIT.z));
                 }
                 vesselsComing.put(kind, coming);
@@ -1462,9 +1774,17 @@ final class PotBehavior implements StationBehavior {
         // Under the lid (a hopper, another cook) or at a pot nobody works: it goes in unseen, only its colour shows.
         if (settled && menu != null && working(view) && !covered(view, menu)) {
             int index = 0;
+            boolean inAlready = dropInSoup && dropAge < 0.6F && dropAt != null;
             for (Map.Entry<Integer, Integer> entry : now.entrySet()) {
                 int added = entry.getValue() - sunkSeen.getOrDefault(entry.getKey(), 0);
                 ItemStack stack = one.get(entry.getKey());
+                if (added > 0 && inAlready) {
+                    // A tracked hand poured it or put it into the soup itself: it is in, nothing brings it a second time.
+                    tinting.add(entry.getKey());
+                    view.node("broth").ifPresent(node -> node.ripple(dropAt.x, dropAt.z, 0.5F));
+                    wentIn(view, stack);
+                    continue;
+                }
                 int hands = added <= 0 ? 0 : KitchenLooks.isPoured(stack) || KitchenLooks.isCracked(stack) ? Math.min(added, HANDS) : 1;
                 for (int k = 0; k < hands; k++) {
                     waiting.add(new Brought(stack, broughtFrom(view, index), entry.getKey(), index * ARRIVE_STAGGER));
@@ -1545,7 +1865,7 @@ final class PotBehavior implements StationBehavior {
             return new Vector3f(dropAt);
         }
         if (fromPlayerAge < 2.0F) {
-            return view.screenOn(0.5F + (index % 5 - 2) * 0.05F, 0.97F, height).orElse(new Vector3f(8.0F, height, 2.0F));
+            return fromCook(view, 0.5F + (index % 5 - 2) * 0.05F, height).orElse(new Vector3f(8.0F, height, 2.0F));
         }
         return new Vector3f(8.0F, height, 8.0F);
     }
@@ -1656,10 +1976,15 @@ final class PotBehavior implements StationBehavior {
         float surface = soupSurface();
         if (sunkNode != null) {
             // The whole surface takes the click; what floats lies higher and keeps its own.
-            sunkNode.setEnabled(on);
+            sunkNode.setEnabled(on && !byHand(view));
             sunkNode.moveTo(0.0F, surface, 0.0F, 0.0F);
         }
         if (dip != null || scoop == null) {
+            return;
+        }
+        if (byHand(view)) {
+            // The real hand reaches in (onHandGrip): nothing hangs see-through in it.
+            scoop.setVisible(false);
             return;
         }
         Optional<Vector3f> over = on && sunkNode.isHovered() ? view.cursorOn(surface + OFFER_LIFT) : Optional.empty();
@@ -1787,7 +2112,7 @@ final class PotBehavior implements StationBehavior {
     /** Whether the stack on the cursor, clicked on the open pot, scoops the soup waiting there (it owes this vessel). */
     private boolean scoopsWith(StationView view, ItemStack carried) {
         CookingPotMenu menu = menu(view);
-        return menu != null && dip == null && !handsBusy() && !covered(view, menu)
+        return menu != null && dip == null && scoopNext == null && scoopWait <= 0.0F && !handsBusy() && !covered(view, menu)
                 && CampfirePots.owedVessels(CampfirePots.at(view.level(), view.pos())) > 0
                 && soupVessel(view, carried) == carried.getItem();
     }
@@ -1818,13 +2143,13 @@ final class PotBehavior implements StationBehavior {
         floater.arrive = 0.0F;
         if (dropAge < 0.6F && dropAt != null) {
             floater.from = new Vector3f(dropAt.x - 8.0F, dropAt.y - 11.0F, dropAt.z - 8.0F);
-            floater.arriveTime = DROP_TIME;
+            floater.arriveTime = dropInSoup ? BROUGHT_TIME : DROP_TIME;
             // It falls straight down where it was let go.
             floater.x = Mth.clamp(floater.from.x, -ROOM, ROOM);
             floater.z = Mth.clamp(floater.from.z, -ROOM, ROOM);
         } else if (fromPlayerAge < 2.0F) {
             int index = fromPlayerCount++;
-            Optional<Vector3f> start = view.screenOn(0.5F + (index % 5 - 2) * 0.05F, 0.97F, DROP_HEIGHT);
+            Optional<Vector3f> start = fromCook(view, 0.5F + (index % 5 - 2) * 0.05F, DROP_HEIGHT);
             floater.from = start.map(at -> new Vector3f(at.x - 8.0F, at.y - 11.0F, at.z - 8.0F)).orElse(new Vector3f(0.0F, 6.0F, -6.0F));
             floater.arriveTime = ARRIVE_TIME;
             floater.arrive = -index * ARRIVE_STAGGER;
@@ -1954,6 +2279,28 @@ final class PotBehavior implements StationBehavior {
             one.x = Mth.clamp(one.x + one.vx * dt, -ROOM, ROOM);
             one.z = Mth.clamp(one.z + one.vz * dt, -ROOM, ROOM);
             one.yaw += DRIFT_TURN * Mth.sin((0.17F + 0.11F * Mth.frac(s * 11.3F)) * t + s * 5.0F) * dt;
+            stirred(one, dt);
+        }
+    }
+
+    /** What floats goes round with a soup the ladle stirs, and gives way to the ladle; nothing in a pot nobody stirs. */
+    private void stirred(Floater one, float dt) {
+        float round = stir.current() * dt;
+        if (round != 0.0F) {
+            float x = one.x;
+            one.x = Mth.clamp(x * Mth.cos(round) - one.z * Mth.sin(round), -ROOM, ROOM);
+            one.z = Mth.clamp(x * Mth.sin(round) + one.z * Mth.cos(round), -ROOM, ROOM);
+            one.yaw -= round * Mth.RAD_TO_DEG;
+        }
+        if (ladleFoot == null) {
+            return;
+        }
+        float dx = one.x - (ladleFoot.x - 8.0F);
+        float dz = one.z - (ladleFoot.z - 8.0F);
+        float apart = (float) Math.hypot(dx, dz);
+        if (apart < LADLE_PUSH && apart > 0.001F) {
+            float push = (LADLE_PUSH - apart) * Math.min(1.0F, dt * LADLE_PUSH_RATE) / apart;
+            shift(one, dx * push, dz * push);
         }
     }
 
@@ -1989,7 +2336,7 @@ final class PotBehavior implements StationBehavior {
      */
     private void badgeFrame(StationView view, CookingPotMenu menu) {
         float appear = appear(view);
-        boolean nowHere = menu != null && working(view) && isWorkedAt(view) && appear > SPECK;
+        boolean nowHere = menu != null && working(view) && (isWorkedAt(view) || byHand(view)) && appear > SPECK;
         ItemStack cooking = nowHere ? preview(view, menu) : ItemStack.EMPTY;
         boolean waiting = nowHere && cooking.isEmpty() && !result.isEmpty();
         ItemStack dish = waiting ? result : cooking;
