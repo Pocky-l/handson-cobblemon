@@ -24,8 +24,12 @@ public final class PetBody {
     /** The deepest bend forward and the most the player leans back from something right at the chest (radians). */
     static final float MAX_LEAN = 0.9F;
     private static final float MAX_LEAN_BACK = 0.25F;
-    /** How low the hips go in the lunge for a small Pokemon (blocks at scale 1): legs splayed a little over 50 degrees. */
-    static final double MAX_DROP = 5.0 / 16.0;
+    /**
+     * The model drawn, standing or reaching up, steps up rather than bows: it takes the least of these bends (radians)
+     * that a step reaches with, so it stands nearly upright and its head stays out of the Pokemon's; a deep bow with the
+     * legs apart looks strange from the side. Only a spot no such step reaches gets the deeper bend.
+     */
+    private static final float[] COMFORT_LEANS = {0.1F, 0.2F, 0.35F};
     /** A palm this much past the arm's end still lies on the Pokemon: fur and rounded shapes. */
     private static final double SLACK = 0.04;
     /**
@@ -39,11 +43,6 @@ public final class PetBody {
     private static final float MAX_TURN = 80.0F;
     /** A spot this near the player (blocks, level) is at the shoulder whichever way the player faces: a long head over it. */
     private static final double AT_SHOULDER = 0.35;
-    /** A spot this far below the shoulder starts the lunge, this much further makes it full (blocks at scale 1). */
-    private static final double LUNGE_FROM = 0.3;
-    private static final double LUNGE_SPAN = 0.4;
-    /** The lunge comes first and is full at this much of the bend: a player kneels to a small Pokemon before bowing. */
-    private static final float LUNGE_FIRST = 0.6F;
     /**
      * Sitting: the legs come forward flat on the ground (pixels, radians) and the hips go down until the thighs lie on
      * it, the bottom two pixels above the ground. The legs come forward first and the hips follow, so the rigid legs
@@ -65,17 +64,24 @@ public final class PetBody {
     static final double TIPTOE = 1.5 / 16.0;
     private static final double TIPTOE_SPAN = 0.4;
     /**
-     * Kneeling or standing, a spot the bend alone does not reach is reached with a step: the hips go forward this much at
-     * most (blocks at scale 1) and the legs split so the back foot stays where the player stands; the hips go down as
-     * the legs part. Only the model moves: the player, its box and its view stay.
+     * Standing or reaching up, a spot the slight bend does not reach is reached with a step: the whole model goes forward
+     * this much at most (blocks at scale 1), the legs apart in an easy stride of at most {@link #STRIDE} each, the hips
+     * only as much lower as that stride takes. Only the model moves: the player, its box and its view stay.
      */
     private static final double MAX_STEP = 0.45;
+    /**
+     * Only for the model drawn (never for whether the arm reaches): it may step up to this much (blocks at scale 1), so
+     * it stands nearly upright, but its hips stay at least {@link #POSE_GAP} from the spot, out of the Pokemon.
+     */
+    private static final double POSE_STEP = 0.9;
+    private static final double POSE_GAP = 0.5;
+    static final float STRIDE = 0.3F;
     private static final double LEG_LENGTH = 12.0 / 16.0;
     /** Lengths of the step tried from the shortest up, and how finely the deepest bend is compared with a lesser one. */
     private static final int STEPS_TRIED = 9;
     private static final float BEND_STEP = 0.02F;
 
-    /** How the player settles to pet: sits by a small one, kneels into a lunge by a middle one, reaches up to a big one. */
+    /** How the player settles to pet: sits by a small one, steps up and bows to a middle one, reaches up to a big one. */
     enum Stance {
         SIT, KNEEL, REACH
     }
@@ -119,7 +125,7 @@ public final class PetBody {
 
     /**
      * The stance for a spot: sitting by a small Pokemon's head at the feet, reaching up to a spot above the shoulder or to
-     * a big one's side at chest height (both hands on it), else kneeling.
+     * a big one's side at chest height (both hands on it), else stepping up and bowing a little (KNEEL).
      */
     static Stance stance(Vec3 feet, double scale, Vec3 spot, boolean onHead) {
         double height = spot.y - feet.y;
@@ -141,22 +147,40 @@ public final class PetBody {
         return solve(feet, facing, scale, spot, true, stance(feet, scale, spot, true), 1.0F).shortBy;
     }
 
-    /** The body that puts the palm of the given arm on {@code target} in a kneeling stance, or as near as it gets. */
+    /** The body that puts the palm of the given arm on {@code target} in the middle stance, or as near as it gets. */
     static PetBody solve(Entity actor, float partialTick, Vec3 target, boolean rightArm) {
         return solve(actor, partialTick, target, rightArm, Stance.KNEEL, 1.0F);
     }
 
     /** The same in the given stance, settled into by {@code settled} (0 to 1). */
     static PetBody solve(Entity actor, float partialTick, Vec3 target, boolean rightArm, Stance stance, float settled) {
+        return solve(actor, partialTick, target, rightArm, stance, settled, false);
+    }
+
+    /**
+     * The body as the model is drawn: the same reach, but a longer step where it saves a deep bow ({@link #POSE_STEP}).
+     * Whether the arm reaches is never asked of it.
+     */
+    static PetBody pose(Entity actor, float partialTick, Vec3 target, boolean rightArm, Stance stance, float settled) {
+        return solve(actor, partialTick, target, rightArm, stance, settled, true);
+    }
+
+    private static PetBody solve(Entity actor, float partialTick, Vec3 target, boolean rightArm, Stance stance,
+                                 float settled, boolean posed) {
         double scale = actor instanceof LivingEntity living ? living.getScale() : 1.0;
         float bodyYaw = actor instanceof LivingEntity living ? Mth.rotLerp(partialTick, living.yBodyRotO, living.yBodyRot)
                 : actor.getViewYRot(partialTick);
-        return solve(actor.getPosition(partialTick), bodyYaw, scale, target, rightArm, stance, settled);
+        return solve(actor.getPosition(partialTick), bodyYaw, scale, target, rightArm, stance, settled, posed);
     }
 
     /** The same for a player standing at {@code feet} with its body facing {@code bodyYaw} (degrees). */
     static PetBody solve(Vec3 feet, float bodyYaw, double scale, Vec3 target, boolean rightArm, Stance stance,
                          float settled) {
+        return solve(feet, bodyYaw, scale, target, rightArm, stance, settled, false);
+    }
+
+    private static PetBody solve(Vec3 feet, float bodyYaw, double scale, Vec3 target, boolean rightArm, Stance stance,
+                                 float settled, boolean posed) {
         double side = rightArm ? 1.0 : -1.0;
         double dx = target.x - feet.x;
         double dz = target.z - feet.z;
@@ -178,21 +202,41 @@ public final class PetBody {
         }
         double restShoulder = (HIP + HIP_TO_SHOULDER) * scale;
         double below = feet.y + restShoulder - target.y;
-        double lowness = stance == Stance.KNEEL
-                ? Mth.clamp((below - LUNGE_FROM * scale) / (LUNGE_SPAN * scale), 0.0, 1.0) : 0.0;
         double seated = stance == Stance.SIT ? sitDrop(settled) / 16.0 * scale : 0.0;
         double rise = stance == Stance.REACH
                 ? TIPTOE * scale * settled * Mth.clamp(-below / (TIPTOE_SPAN * scale), 0.0, 1.0) : 0.0;
         double arm = ARM * scale;
-        Shape shape = new Shape(feet, forward, right, side, scale, lowness, seated, rise);
-        if (stance != Stance.SIT && nearest(shape, target) > arm + SLACK * scale) {
-            // The bend alone falls short: one foot steps forward, the other stays, flat on the ground.
-            double step = step(feet, forward, right, side, scale, lowness, target, arm) * settled;
+        Shape shape = new Shape(feet, forward, right, side, scale, seated, rise);
+        double reach = arm + SLACK * scale;
+        // The model drawn stands as upright as a step lets it, bowing deeper only where no step reaches; the reach is
+        // asked with the least step and any bend, as it always was (a Pokemon still coming is waited for by that step:
+        // Petting.EASY_STEP).
+        float upright = posed ? COMFORT_LEANS[0] / MAX_LEAN : 1.0F;
+        if (stance != Stance.SIT && nearest(shape, target, upright) > reach) {
+            double longest = MAX_STEP * scale;
+            double step = -1.0;
+            if (posed) {
+                longest = Math.max(longest, Math.min(POSE_STEP * scale, flat - POSE_GAP * scale));
+                for (float lean : COMFORT_LEANS) {
+                    float most = lean / MAX_LEAN;
+                    if (nearest(shape, target, most) <= reach) {
+                        step = 0.0;
+                        break;
+                    }
+                    step = step(feet, forward, right, side, scale, target, reach, most, longest);
+                    if (step >= 0.0) {
+                        break;
+                    }
+                }
+            }
+            if (step < 0.0) {
+                step = Math.max(0.0, step(feet, forward, right, side, scale, target, reach, 1.0F, longest));
+            }
+            step *= settled;
             if (step > 0.0) {
                 scoot = step;
                 rise = 0.0;
-                shape = new Shape(feet.add(forward.scale(step)), forward, right, side, scale, lowness, stepDrop(step, scale),
-                        rise);
+                shape = stepped(feet, forward, right, side, scale, step);
             }
         }
 
@@ -221,7 +265,7 @@ public final class PetBody {
         float rad = yaw * Mth.DEG_TO_RAD;
         Vec3 forward = new Vec3(-Mth.sin(rad), 0.0, Mth.cos(rad));
         Vec3 right = new Vec3(-Mth.cos(rad), 0.0, -Mth.sin(rad));
-        return new Shape(feet, forward, right, rightArm ? 1.0 : -1.0, scale, 0.0, 0.0, rise).with(lean, drop);
+        return new Shape(feet, forward, right, rightArm ? 1.0 : -1.0, scale, 0.0, rise).with(lean, drop);
     }
 
     /** How far forward the legs have come while sitting down, as the leg's pitch (radians, 0 hanging down). */
@@ -237,24 +281,22 @@ public final class PetBody {
     }
 
     /**
-     * The least step (blocks) with which some bend reaches the spot; when none does, the step that comes nearest. A step
-     * lowers the hips as the legs part, so for a spot above the shoulder the longest one is not always the nearest.
+     * The least step (blocks) with which a bend of at most {@code most} (0 to 1) reaches the spot. When none does: -1 for a
+     * limited bend, else the step that comes nearest.
      */
-    private static double step(Vec3 feet, Vec3 forward, Vec3 right, double side, double scale, double lowness, Vec3 target,
-                               double arm) {
-        double most = MAX_STEP * scale;
-        double reach = arm + SLACK * scale;
+    private static double step(Vec3 feet, Vec3 forward, Vec3 right, double side, double scale, Vec3 target, double reach,
+                               float most, double longest) {
         double under = 0.0;
         double nearestStep = 0.0;
         double nearest = Double.MAX_VALUE;
         for (int i = 1; i <= STEPS_TRIED; i++) {
-            double step = most * i / STEPS_TRIED;
-            double distance = nearest(stepped(feet, forward, right, side, scale, lowness, step), target);
+            double step = longest * i / STEPS_TRIED;
+            double distance = nearest(stepped(feet, forward, right, side, scale, step), target, most);
             if (distance <= reach) {
                 double enough = step;
                 for (int j = 0; j < 9; j++) {
                     double mid = (under + enough) * 0.5;
-                    if (nearest(stepped(feet, forward, right, side, scale, lowness, mid), target) > reach) {
+                    if (nearest(stepped(feet, forward, right, side, scale, mid), target, most) > reach) {
                         under = mid;
                     } else {
                         enough = mid;
@@ -268,7 +310,7 @@ public final class PetBody {
                 nearestStep = step;
             }
         }
-        return nearestStep;
+        return most < 1.0F ? -1.0 : nearestStep;
     }
 
     /** The bend (0 to 1) that brings the shoulder nearest the spot: the deepest for a low one, less for one as high. */
@@ -290,21 +332,23 @@ public final class PetBody {
         return (low + high) * 0.5F;
     }
 
-    /** How near the shoulder gets to the spot with the best bend (blocks). */
-    private static double nearest(Shape shape, Vec3 target) {
-        return shape.at(bestBend(shape, target)).distanceTo(target);
+    /** How near the shoulder gets to the spot with the best bend of at most {@code most} (0 to 1; blocks). */
+    private static double nearest(Shape shape, Vec3 target, float most) {
+        return shape.at(Math.min(bestBend(shape, target), most)).distanceTo(target);
     }
 
-    private static Shape stepped(Vec3 feet, Vec3 forward, Vec3 right, double side, double scale, double lowness,
-                                 double step) {
-        return new Shape(feet.add(forward.scale(step)), forward, right, side, scale, lowness, stepDrop(step, scale), 0.0);
+    private static Shape stepped(Vec3 feet, Vec3 forward, Vec3 right, double side, double scale, double step) {
+        return new Shape(feet.add(forward.scale(step)), forward, right, side, scale, stepDrop(step, scale), 0.0);
     }
 
-    /** How far the hips go down when the legs part so the feet are {@code step} before and behind them (blocks). */
+    /** How far apart each leg is in a step of {@code step} blocks (radians): up to {@link #STRIDE} for the longest. */
+    static float stride(double step, double scale) {
+        return STRIDE * (float) Mth.clamp(step / (MAX_STEP * scale), 0.0, 1.0);
+    }
+
+    /** How far the hips go down in the stride of a step of {@code step} blocks (blocks). */
     static double stepDrop(double step, double scale) {
-        double leg = LEG_LENGTH * scale;
-        double along = Math.min(step / leg, 1.0);
-        return leg * (1.0 - Math.sqrt(1.0 - along * along));
+        return LEG_LENGTH * scale * (1.0 - Mth.cos(stride(step, scale)));
     }
 
     /** Finds the bend at which the shoulder is one arm from the spot; the distance falls from {@code from} to {@code to}. */
@@ -323,18 +367,16 @@ public final class PetBody {
     }
 
     /**
-     * One family of bends: 0 upright, 1 the deepest bend (with the lunge for a low spot when kneeling), -1 the most lean
-     * back; the hips sit {@code seated} lower and the heels rise {@code rise}.
+     * One family of bends: 0 upright, 1 the deepest bend, -1 the most lean back; the hips sit {@code seated} lower and the
+     * heels rise {@code rise}.
      */
-    private record Shape(Vec3 feet, Vec3 forward, Vec3 right, double side, double scale, double lowness, double seated,
-                         double rise) {
+    private record Shape(Vec3 feet, Vec3 forward, Vec3 right, double side, double scale, double seated, double rise) {
         float lean(float t) {
             return t >= 0.0F ? t * MAX_LEAN : t * MAX_LEAN_BACK;
         }
 
         double drop(float t) {
-            double lunge = t > 0.0F ? Math.min(t / LUNGE_FIRST, 1.0F) * MAX_DROP * lowness * scale : 0.0;
-            return seated + lunge;
+            return seated;
         }
 
         Vec3 at(float t) {

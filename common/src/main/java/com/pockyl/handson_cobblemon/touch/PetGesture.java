@@ -37,10 +37,10 @@ final class PetGesture {
      * longer and the hand waits for part of it, so it reaches out from the seat, not from a falling body; in one's own
      * first-person view the seat is not seen and the view does not go down, so there the hand goes at once.
      */
-    private static final float SETTLE_TICKS = 10.0F;
+    private static final float SETTLE_TICKS = 14.0F;
     private static final float SIT_TICKS = 15.0F;
     private static final float SIT_HAND_AFTER = 7.0F;
-    private static final float GET_UP_TICKS = 12.0F;
+    private static final float GET_UP_TICKS = 16.0F;
     /** The player stays settled this long after the hand is back, so a next click finds it still sitting (ticks). */
     private static final float LINGER_TICKS = 14.0F;
     /** A change that starts part of the way still takes at least this share of its full time. */

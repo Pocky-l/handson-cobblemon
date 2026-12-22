@@ -21,7 +21,7 @@ import java.util.WeakHashMap;
 /**
  * A petting player seen from outside, in a stance by the Pokemon's size ({@link PetBody.Stance}): by a small one at the
  * feet it sits down on the ground, legs out in a V round the Pokemon, bends forward and strokes its head, the other
- * hand on its thigh; by a middle one it kneels into a lunge, head tilted, the other hand on its front knee; to a big one
+ * hand on its thigh; by a middle one it steps up and bows a little, head tilted, the other hand on its front leg; to a big one
  * or one up high it stands on its toes, leans its cheek in and lays both hands on it, swaying a little. The stance
  * settles and lets go on its own envelope, so the player stays seated across quick clicks; the stroking arm follows the
  * hand's envelope, at its real length with the palm flat on the spot. The whole-model turn is the renderer's
@@ -31,7 +31,6 @@ public final class PetPose {
     /** The model in pixels: the neck at the top of the body, the shoulder pivots below it, the legs' pivots at the hips. */
     private static final float BODY = 12.0F;
     private static final float NECK_TO_SHOULDER = 2.0F;
-    private static final float LEG = 12.0F;
     /** How far the head tilts towards the Pokemon (radians) and how far the seated legs part at least and at most. */
     private static final float HEAD_TILT = 0.22F;
     /** Sitting or kneeling, the head bows at most this far (radians). */
@@ -40,11 +39,11 @@ public final class PetPose {
     private static final float MAX_SPREAD = 0.95F;
     /** Room between a seated leg and the Pokemon between them (blocks). */
     private static final double LEG_ROOM = 0.06;
-    /** On toes the legs tip back this much (radians) at the full rise. */
-    private static final float TOES_TILT = 0.12F;
     /** The slow sway reaching up (radians, radians a tick). */
     private static final float SWAY = 0.035F;
     private static final float SWAY_SPEED = 0.09F;
+    /** How far the shoulder comes forward or draws back with the stroke at most (pixels). */
+    private static final float SHOULDER_SHIFT = 3.0F;
     /** The game lowers a sneaking player's model this much (pixels): settled, the stance stands on its own. */
     private static final float CROUCH_DROP = 2.0F;
 
@@ -91,7 +90,7 @@ public final class PetPose {
         boolean right = player.getMainArm() == HumanoidArm.RIGHT;
         float side = right ? 1.0F : -1.0F;
         PetBody.Stance stance = gesture.stance;
-        PetBody body = PetBody.solve(player, partialTick, frame.palm, right, stance, w);
+        PetBody body = PetBody.pose(player, partialTick, frame.rest, right, stance, w);
         double scale = player.getScale();
         float yaw = body.baseYaw + body.turn * w;
         // Seated or stepping, the model is a little forward of the player's feet (PetBody.scoot, moved by PetReaction).
@@ -110,17 +109,14 @@ public final class PetPose {
             float spread = spread(feet, yaw, pokemon, partialTick) * pitch / PetBody.SIT_LEG;
             seat(mainLeg, pitch, side * spread, dropPx, w);
             seat(offLeg, pitch, -side * spread, dropPx, w);
-        } else if (stance == PetBody.Stance.KNEEL) {
-            dropPx = (float) (body.drop * 16.0 / scale) * w;
-            lunge(mainLeg, offLeg, dropPx, w);
-        } else if (body.scoot > 0.0) {
-            // Reaching up with a step forward: the legs part, both feet flat (the drop is settled in already).
+        } else if (stance == PetBody.Stance.KNEEL || body.scoot > 0.0) {
+            // Stepped up to it: an easy stride, the leg on the reaching side back (the step is settled in already).
             dropPx = (float) (body.drop * 16.0 / scale);
-            lunge(mainLeg, offLeg, dropPx, w);
+            stride(mainLeg, offLeg, PetBody.stride(body.scoot, scale), dropPx, w);
         } else {
             dropPx = 0.0F;
             for (ModelPart leg : new ModelPart[]{mainLeg, offLeg}) {
-                leg.xRot = Mth.lerp(w, leg.xRot, 0.0F) + TOES_TILT * (float) (body.rise / (PetBody.TIPTOE * scale));
+                leg.xRot = Mth.lerp(w, leg.xRot, 0.0F);
                 leg.yRot = Mth.lerp(w, leg.yRot, 0.0F);
                 leg.zRot = Mth.lerp(w, leg.zRot, 0.0F);
                 leg.z = 0.0F;
@@ -187,14 +183,10 @@ public final class PetPose {
         leg.y = BODY + dropPx;
     }
 
-    /** The lunge: the leg on the reaching side back, the other forward, both feet on the ground, the hips down. */
-    private static void lunge(ModelPart back, ModelPart front, float dropPx, float w) {
-        if (dropPx <= 0.0F) {
-            return;
-        }
-        float splay = (float) Math.acos(Mth.clamp((LEG - dropPx) / LEG, -1.0F, 1.0F));
-        back.xRot = Mth.lerp(w, back.xRot, splay);
-        front.xRot = Mth.lerp(w, front.xRot, -splay);
+    /** The step: the leg on the reaching side back, the other forward, {@code angle} each, both feet on the ground. */
+    private static void stride(ModelPart back, ModelPart front, float angle, float dropPx, float w) {
+        back.xRot = Mth.lerp(w, back.xRot, angle);
+        front.xRot = Mth.lerp(w, front.xRot, -angle);
         for (ModelPart leg : new ModelPart[]{back, front}) {
             leg.yRot = Mth.lerp(w, leg.yRot, 0.0F);
             leg.zRot = Mth.lerp(w, leg.zRot, 0.0F);
@@ -271,6 +263,13 @@ public final class PetPose {
         arm.xRot = angles.x;
         arm.yRot = angles.y;
         arm.zRot = angles.z;
+        // The body stands for the middle of the stroke: the shoulder comes forward or draws back for the rest of it.
+        float shift = Mth.clamp((float) ((reach.length() - PetBody.ARM * scale) * 16.0 / scale), -SHOULDER_SHIFT,
+                SHOULDER_SHIFT) * Math.min(e, 1.0F);
+        reach.normalize(shift);
+        arm.x += reach.x;
+        arm.y += reach.y;
+        arm.z += reach.z;
     }
 
     /**

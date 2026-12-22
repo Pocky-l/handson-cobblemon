@@ -223,7 +223,7 @@ public final class PetReaction {
             return;
         }
         PetFrame frame = PetFrame.of(gesture, pokemon, player, now, partialTick);
-        PetBody body = PetBody.solve(player, partialTick, frame.palm, player.getMainArm() == HumanoidArm.RIGHT,
+        PetBody body = PetBody.pose(player, partialTick, frame.rest, player.getMainArm() == HumanoidArm.RIGHT,
                 gesture.stance, settled);
         if (player.isCrouching()) {
             // The game lowers a sneaking model; settled into its stance, the player stands on its own feet.

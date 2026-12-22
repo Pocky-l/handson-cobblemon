@@ -25,6 +25,11 @@ final class PetFrame {
     /** The palm sinks into the fur on a press and is lifted clear of it on the way back (blocks). */
     private static final double PRESS_DEPTH = 0.012;
     private static final double LIFT = 0.04;
+    /**
+     * The body follows the stroking hand only this much (0 to 1): it settles where the middle of the stroke is and rocks
+     * gently with it, the shoulder takes the rest. A body solved for every palm on the way pumped to and fro each stroke.
+     */
+    private static final double BODY_FOLLOWS = 0.3;
 
     final float contact;
     final float strokes;
@@ -35,11 +40,13 @@ final class PetFrame {
     final Matrix4f body;
     final Vec3 touch;
     final Vec3 palm;
+    /** Where the body settles to reach: the palm with most of the stroke's own movement taken out. */
+    final Vec3 rest;
     final Vec3 normal;
     final Vec3 stroke;
 
     private PetFrame(float contact, float strokes, float press, float lift, Vec3 feet, Matrix4f body, Vec3 touch, Vec3 palm,
-                     Vec3 normal, Vec3 stroke) {
+                     Vec3 rest, Vec3 normal, Vec3 stroke) {
         this.contact = contact;
         this.strokes = strokes;
         this.press = press;
@@ -48,6 +55,7 @@ final class PetFrame {
         this.body = body;
         this.touch = touch;
         this.palm = palm;
+        this.rest = rest;
         this.normal = normal;
         this.stroke = stroke;
     }
@@ -87,6 +95,8 @@ final class PetFrame {
         Vec3 stroke = moved(body, feet, point.add(surface.stroke())).subtract(touch).normalize();
         double slid = surface.start() + PetGesture.slide(strokes) * surface.length();
         Vec3 palm = touch.add(stroke.scale(slid)).add(normal.scale(LIFT * lift - PRESS_DEPTH * press));
+        Vec3 middle = touch.add(stroke.scale(surface.start() + 0.5 * surface.length()));
+        Vec3 still = middle.subtract(palm).scale(1.0 - BODY_FOLLOWS);
         Vec3[] at = gesture.comeBack(palm, normal, now);
         if (!gesture.isReaching()) {
             // On its way back the hand leaves from where it was: the Pokemon may walk on, turn or hop under it.
@@ -94,7 +104,7 @@ final class PetFrame {
         }
         palm = at[0];
         normal = at[1];
-        return new PetFrame(contact, strokes, press, lift, feet, body, touch, palm, normal, stroke);
+        return new PetFrame(contact, strokes, press, lift, feet, body, touch, palm, palm.add(still), normal, stroke);
     }
 
     /** A point of the Pokemon moved by its give about the feet. */
