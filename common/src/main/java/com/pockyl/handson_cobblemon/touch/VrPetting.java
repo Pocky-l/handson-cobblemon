@@ -21,6 +21,7 @@ import com.pockyl.diegesis.api.client.WorldHead;
 import com.pockyl.handson_cobblemon.HandsOnCobblemon;
 import com.pockyl.handson_cobblemon.HandsOnConfig;
 import com.pockyl.handson_cobblemon.client.vr.VrPokedex;
+import com.pockyl.handson_cobblemon.healing.VrPalm;
 import com.pockyl.handson_cobblemon.held.VrGive;
 
 /**
@@ -196,7 +197,8 @@ public final class VrPetting {
 
     /** The hand when it may pet or call: tracked, with nothing in it and no grip on anything. */
     private static WorldHand free(LocalPlayer player, InteractionHand hand) {
-        if (!allowed || !player.getItemInHand(hand).isEmpty() || VrPokedex.isAt(hand) || VrGive.isAt(hand)) {
+        if (!allowed || !player.getItemInHand(hand).isEmpty() || VrPokedex.isAt(hand) || VrGive.isAt(hand)
+                || VrPalm.isAt(hand)) {
             return null;
         }
         return WorldHands.hand(hand).filter(at -> !at.closed()).orElse(null);

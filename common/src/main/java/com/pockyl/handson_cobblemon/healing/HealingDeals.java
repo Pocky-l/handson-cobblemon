@@ -5,9 +5,12 @@ import com.cobblemon.mod.common.pokeball.PokeBall;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
+
+import com.pockyl.diegesis.api.client.WorldHands;
 
 import com.pockyl.handson_cobblemon.HandsOnConfig;
 
@@ -110,13 +113,32 @@ public final class HealingDeals {
             i++;
         }
         boolean local = player == minecraft.player;
-        DEALS.put(pos, new HealingDeal(pos, user, slots, balls, now, local && !player.getMainHandItem().isEmpty(),
-                player.getInventory().selected));
+        PalmDeal palm = null;
+        InteractionHand hand = InteractionHand.MAIN_HAND;
+        if (local && WorldHands.isTracking()) {
+            Vec3[] places = new Vec3[slots.length];
+            for (int ball = 0; ball < places.length; ball++) {
+                places[ball] = HealingTray.slot(pos, slots[ball]);
+            }
+            palm = new PalmDeal(places, now);
+            hand = VrPalm.choose(HealingTray.center(pos));
+        }
+        // A tracked hand is bare at once: nothing dips there.
+        DEALS.put(pos, new HealingDeal(pos, user, slots, balls, now, local && palm == null && !player.getMainHandItem().isEmpty(),
+                player.getInventory().selected, palm, hand));
     }
 
     private static void end(HealingDeal deal, float now) {
         deal.end = now;
         Player player = Minecraft.getInstance().level.getPlayerByUUID(deal.user);
+        if (deal.palm != null) {
+            // The look follows the hand in VR and says nothing here: the balls find the hand wherever it is.
+            deal.back = !deal.stopped() && player != null
+                    && player.getEyePosition().distanceTo(HealingTray.center(deal)) <= BACK_REACH;
+            HealingTray.turnBack(deal, now);
+            deal.palm.end(now);
+            return;
+        }
         deal.back = !deal.stopped() && player != null && now >= deal.lastLanding() - 0.5F
                 && now < deal.lastLanding() + HealingDeal.HOLD_MAX
                 && player.getEyePosition().distanceTo(HealingTray.center(deal)) <= BACK_REACH
@@ -131,7 +153,10 @@ public final class HealingDeals {
         Minecraft minecraft = Minecraft.getInstance();
         Player player = minecraft.level == null ? null : minecraft.level.getPlayerByUUID(deal.user);
         boolean stop = player == null || player.getEyePosition().distanceTo(HealingTray.center(deal)) > REACH;
-        if (!stop && player == minecraft.player) {
+        if (!stop && deal.palm != null) {
+            // In VR the look follows the hand and the attack button is a trigger under a finger: neither ends the deal.
+            stop = deal.hand == InteractionHand.MAIN_HAND && player.getInventory().selected != deal.hotbarSlot;
+        } else if (!stop && player == minecraft.player) {
             stop = now > deal.start + 1.0F && minecraft.options.keyAttack.isDown()
                     || player.getInventory().selected != deal.hotbarSlot
                     || firstPerson(player) && !deal.allReleased(now) && facing(player, deal) < LOOK_AWAY;

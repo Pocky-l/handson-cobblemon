@@ -24,6 +24,7 @@
     "PokedexDataMixin",
     "ScreenMixin",
     "healing.HealingDataMixin",
+    "healing.HealingFrameMixin",
     "healing.HealingHandMixin",
     "healing.HealingPlayerModelMixin",
     "healing.HealingTrayMixin",

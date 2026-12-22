@@ -2,6 +2,7 @@ package com.pockyl.handson_cobblemon.healing;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
@@ -44,7 +45,13 @@ final class HealingDeal {
     final int hotbarSlot;
     /** Where each ball left the hand, fixed at the first frame it flies. */
     final Vec3[] from;
-    private int sounded;
+    /** With tracked hands (VR) the real palm says when each ball leaves and comes back; null: the times below. */
+    final PalmDeal palm;
+    /** The hand of the local player that has the balls. */
+    final InteractionHand hand;
+    /** Round which side of that hand each ball goes, across it in the world, one long; fixed as it sets out. */
+    final Vec3[] side;
+    private final boolean[] heard;
     boolean poppedBack;
     float end = Float.NaN;
     /** Decided when the heal ends: the balls fly back into the hand. */
@@ -52,7 +59,8 @@ final class HealingDeal {
     /** The hand gave up (an attack, another hotbar slot, the player turned or walked off); the rest show as Cobblemon does. */
     float stopped = Float.NaN;
 
-    HealingDeal(BlockPos pos, UUID user, int[] slots, ItemStack[] balls, float start, boolean dip, int hotbarSlot) {
+    HealingDeal(BlockPos pos, UUID user, int[] slots, ItemStack[] balls, float start, boolean dip, int hotbarSlot, PalmDeal palm,
+                InteractionHand hand) {
         this.pos = pos.immutable();
         this.user = user;
         this.slots = slots;
@@ -61,6 +69,10 @@ final class HealingDeal {
         this.dip = dip;
         this.hotbarSlot = hotbarSlot;
         this.from = new Vec3[slots.length];
+        this.palm = palm;
+        this.hand = hand;
+        this.side = new Vec3[slots.length];
+        this.heard = new boolean[slots.length];
     }
 
     int count() {
@@ -68,15 +80,15 @@ final class HealingDeal {
     }
 
     float release(int index) {
-        return start + (dip ? DIP : 0.0F) + RAISE + index * GAP;
+        return palm != null ? palm.release(index) : start + (dip ? DIP : 0.0F) + RAISE + index * GAP;
     }
 
     float land(int index) {
-        return release(index) + FLIGHT;
+        return palm != null ? palm.land(index) : release(index) + FLIGHT;
     }
 
     float lastLanding() {
-        return land(count() - 1) + SETTLE;
+        return (palm != null ? palm.lastLanding() : land(count() - 1)) + SETTLE;
     }
 
     boolean ended() {
@@ -112,9 +124,14 @@ final class HealingDeal {
             return stopped;
         }
         if (ended()) {
-            return back ? end + (count() - 1) * RETURN_STAGGER + RETURN : end;
+            return back ? lastCaught() : end;
         }
         return lastLanding() + HOLD_MAX;
+    }
+
+    /** When the last ball is back in the hand. */
+    float lastCaught() {
+        return palm != null ? palm.lastCaught() : end + (count() - 1) * RETURN_STAGGER + RETURN;
     }
 
     /** How far the dealing hand is up: 0 at rest, 1 held out to the tray. */
@@ -174,26 +191,32 @@ final class HealingDeal {
         return 1.0F - ease((t - FLICK_UP) / FLICK_DOWN);
     }
 
-    /** Balls landed since the last call, each once: their sound plays then. */
-    int newLandings(float now) {
-        int landed = 0;
+    /** A ball that landed and was not told of yet, each once, or -1: its sound plays then. */
+    int newLanding(float now) {
         for (int i = 0; i < count(); i++) {
-            if (released(i, now) && now >= land(i)) {
-                landed = i + 1;
+            if (!heard[i] && released(i, now) && now >= land(i)) {
+                heard[i] = true;
+                return i;
             }
         }
-        int fresh = Math.max(0, landed - sounded);
-        sounded = Math.max(sounded, landed);
-        return fresh;
+        return -1;
     }
 
+    /** How many balls were heard landing. */
     int sounded() {
-        return sounded;
+        int count = 0;
+        for (boolean one : heard) {
+            count += one ? 1 : 0;
+        }
+        return count;
     }
 
     boolean finished(float now) {
         if (now > start + GIVE_UP) {
             return true;
+        }
+        if (palm != null && ended()) {
+            return !back || palm.isOver(now);
         }
         return ended() && now > lowerStart() + LOWER + (dip ? DIP : 0.0F) + 1.0F;
     }

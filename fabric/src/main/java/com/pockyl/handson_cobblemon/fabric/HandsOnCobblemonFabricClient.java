@@ -6,6 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 import com.pockyl.handson_cobblemon.client.vr.VrPokedex;
+import com.pockyl.handson_cobblemon.healing.VrPalm;
 import com.pockyl.handson_cobblemon.held.VrGive;
 import com.pockyl.handson_cobblemon.net.ModNetwork;
 import com.pockyl.handson_cobblemon.net.ModNetworkClient;
@@ -31,6 +32,7 @@ public final class HandsOnCobblemonFabricClient implements ClientModInitializer 
         VrPetting.register();
         VrPokedex.register();
         VrGive.register();
+        VrPalm.register();
     }
 
     private static <T extends CustomPacketPayload> void toClient(ModPayloads.ToClient<T> payload) {

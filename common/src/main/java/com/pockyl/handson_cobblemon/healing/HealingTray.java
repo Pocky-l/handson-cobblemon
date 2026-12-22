@@ -54,6 +54,9 @@ public final class HealingTray {
     private static final double ARC = 0.12;
     private static final double ARC_PER_BLOCK = 0.1;
     private static final double SETTLE_HOP = 0.035;
+    /** Off a tracked palm (VR) a ball rolls over the hand's side, this far out on its way; it hops back round it, higher. */
+    private static final double OFF_PALM = 0.15;
+    private static final double OFF_PALM_LIFT = 0.03;
     /**
      * In a first-person hand a ball is drawn smaller, as the game draws whatever is held there; it has its true size from
      * a little way off the hand. At its true size so near the eyes it would fill a fifth of the view.
@@ -117,6 +120,10 @@ public final class HealingTray {
         }
         float now = HealingDeals.now(partialTick);
         sounds(deal, level, now);
+        if (deal.palm != null) {
+            drawOfPalm(deal, now, poseStack, buffers);
+            return;
+        }
         if (deal.ended()) {
             if (deal.back) {
                 for (int i = 0; i < deal.count(); i++) {
@@ -138,20 +145,79 @@ public final class HealingTray {
         }
     }
 
+    /** The balls between a tracked palm (VR) and the tray; those in the palm are drawn with the hand ({@link VrPalm}). */
+    private static void drawOfPalm(HealingDeal deal, float now, PoseStack poseStack, MultiBufferSource buffers) {
+        for (int i = 0; i < deal.count(); i++) {
+            if (deal.ended()) {
+                if (deal.back && now < deal.palm.caught(i)) {
+                    drawToPalm(deal, i, now, poseStack, buffers);
+                }
+            } else if (deal.from[i] != null && now < deal.land(i) + HealingDeal.SETTLE) {
+                Vec3 to = slot(deal, i);
+                float t = offPalmShare(deal, i, now);
+                Vec3 at = offPalm(deal, i, now);
+                if (t >= 1.0F) {
+                    float s = Mth.clamp((now - deal.land(i)) / HealingDeal.SETTLE, 0.0F, 1.0F);
+                    at = to.add(0.0, SETTLE_HOP * Mth.sin(s * Mth.PI), 0.0);
+                }
+                draw(deal, i, at, spin(deal.from[i], to, (1.0F - t) * SPIN), VrPalm.sizeAt(t), poseStack, buffers);
+            }
+        }
+    }
+
+    private static float offPalmShare(HealingDeal deal, int index, float now) {
+        return Mth.clamp((now - deal.release(index)) / (deal.land(index) - deal.release(index)), 0.0F, 1.0F);
+    }
+
+    /** Where a ball is that left the palm for the tray. */
+    private static Vec3 offPalm(HealingDeal deal, int index, float now) {
+        float t = offPalmShare(deal, index, now);
+        double lift = deal.palm.isLaidByHand(index) ? OFF_PALM_LIFT : ARC;
+        return arc(deal.from[index], slot(deal, index), t, lift).add(bow(deal, index, t));
+    }
+
+    private static Vec3 bow(HealingDeal deal, int index, float t) {
+        return deal.side[index] == null ? Vec3.ZERO : deal.side[index].scale(OFF_PALM * 4.0 * t * (1.0F - t));
+    }
+
+    private static void drawToPalm(HealingDeal deal, int index, float now, PoseStack poseStack, MultiBufferSource buffers) {
+        Vec3 from = deal.from[index];
+        float leave = deal.palm.leave(index);
+        if (now <= leave) {
+            draw(deal, index, from, new Quaternionf(), 1.0F, poseStack, buffers);
+            return;
+        }
+        float t = (now - leave) / (deal.palm.caught(index) - leave);
+        Vec3 to = VrPalm.ballInPalm(deal, index);
+        draw(deal, index, arc(from, to, t, ARC).add(bow(deal, index, t)), spin(to, from, t * SPIN), VrPalm.sizeAt(1.0F - t), poseStack,
+                buffers);
+    }
+
+    /** The heal ended: from now on a ball comes from where it is, on the tray or still in the air. */
+    static void turnBack(HealingDeal deal, float now) {
+        for (int i = 0; i < deal.count(); i++) {
+            deal.from[i] = deal.from[i] != null && now < deal.land(i) ? offPalm(deal, i, now) : slot(deal, i);
+        }
+    }
+
+    /** One ball at the pose's origin, whose axes are the world's, in the light given. */
+    static void drawBall(HealingDeal deal, int index, float size, int light, PoseStack poseStack, MultiBufferSource buffers) {
+        Minecraft minecraft = Minecraft.getInstance();
+        poseStack.pushPose();
+        poseStack.mulPose(Axis.YP.rotationDegrees(-facing(minecraft.level.getBlockState(deal.pos))));
+        poseStack.scale(SCALE * size, SCALE * size, SCALE * size);
+        minecraft.getItemRenderer().renderStatic(deal.balls[index], ItemDisplayContext.GROUND, light, OverlayTexture.NO_OVERLAY,
+                poseStack, buffers, minecraft.level, 0);
+        poseStack.popPose();
+    }
+
     /** The ball waiting in a first-person palm; the pose is at its centre and turned from the world to the view. */
     static void drawHeld(HealingDeal deal, float now, double distance, PoseStack poseStack, MultiBufferSource buffers, int light) {
         int held = deal.inHand(now);
         if (held < 0) {
             return;
         }
-        float size = deal.inHandScale(held, now) * firstPersonSize(distance);
-        Minecraft minecraft = Minecraft.getInstance();
-        poseStack.pushPose();
-        poseStack.mulPose(Axis.YP.rotationDegrees(-facing(minecraft.level.getBlockState(deal.pos))));
-        poseStack.scale(SCALE * size, SCALE * size, SCALE * size);
-        minecraft.getItemRenderer().renderStatic(deal.balls[held], ItemDisplayContext.GROUND, light, OverlayTexture.NO_OVERLAY,
-                poseStack, buffers, minecraft.level, 0);
-        poseStack.popPose();
+        drawBall(deal, held, deal.inHandScale(held, now) * firstPersonSize(distance), light, poseStack, buffers);
     }
 
     private static void drawThrown(HealingDeal deal, int index, Player player, float now, float partialTick,
@@ -204,8 +270,11 @@ public final class HealingTray {
 
     /** A thrown ball's way: straight across, a parabola over it. */
     private static Vec3 arc(Vec3 from, Vec3 to, float t) {
-        double lift = (ARC + ARC_PER_BLOCK * from.distanceTo(to)) * 4.0 * t * (1.0F - t);
-        return from.lerp(to, t).add(0.0, lift, 0.0);
+        return arc(from, to, t, ARC);
+    }
+
+    private static Vec3 arc(Vec3 from, Vec3 to, float t, double lift) {
+        return from.lerp(to, t).add(0.0, (lift + ARC_PER_BLOCK * from.distanceTo(to)) * 4.0 * t * (1.0F - t), 0.0);
     }
 
     /** The turn of a ball rolling forward along its way. */
@@ -223,32 +292,24 @@ public final class HealingTray {
         if (size <= 0.01F) {
             return;
         }
-        Minecraft minecraft = Minecraft.getInstance();
-        Level level = minecraft.level;
         BlockPos pos = deal.pos;
         poseStack.pushPose();
         poseStack.translate(at.x - pos.getX(), at.y - pos.getY(), at.z - pos.getZ());
         poseStack.mulPose(turn);
-        poseStack.mulPose(Axis.YP.rotationDegrees(-facing(level.getBlockState(pos))));
-        poseStack.scale(SCALE * size, SCALE * size, SCALE * size);
-        int light = LevelRenderer.getLightColor(level, BlockPos.containing(at));
-        minecraft.getItemRenderer().renderStatic(deal.balls[index], ItemDisplayContext.GROUND, light, OverlayTexture.NO_OVERLAY,
-                poseStack, buffers, level, 0);
+        int light = LevelRenderer.getLightColor(Minecraft.getInstance().level, BlockPos.containing(at));
+        drawBall(deal, index, size, light, poseStack, buffers);
         poseStack.popPose();
     }
 
     private static void sounds(HealingDeal deal, Level level, float now) {
-        int before = deal.sounded();
-        int fresh = deal.newLandings(now);
         SoundEvent bounce = BuiltInRegistries.SOUND_EVENT.get(BOUNCE);
-        for (int i = before; i < before + fresh && bounce != null; i++) {
+        for (int before = deal.sounded(), i = deal.newLanding(now); i >= 0 && bounce != null; i = deal.newLanding(now), before++) {
             Vec3 at = slot(deal, i);
-            level.playLocalSound(at.x, at.y, at.z, bounce, SoundSource.BLOCKS, 0.3F, 1.25F + i * 0.04F, false);
+            level.playLocalSound(at.x, at.y, at.z, bounce, SoundSource.BLOCKS, 0.3F, 1.25F + before * 0.04F, false);
         }
         if (deal.ended() && deal.back) {
             // One soft pop as the last ball is taken into the hand.
-            float taken = deal.end + (deal.count() - 1) * HealingDeal.RETURN_STAGGER + HealingDeal.RETURN;
-            if (now >= taken && !deal.poppedBack) {
+            if (now >= deal.lastCaught() && !deal.poppedBack) {
                 deal.poppedBack = true;
                 Player player = level.getPlayerByUUID(deal.user);
                 if (player != null) {
@@ -261,18 +322,27 @@ public final class HealingTray {
 
     /** Where a ball of the deal lies on the tray, in the world. */
     static Vec3 slot(HealingDeal deal, int index) {
-        float[] offset = slots()[Mth.clamp(deal.slots[index], 0, slots().length - 1)];
-        BlockState state = Minecraft.getInstance().level.getBlockState(deal.pos);
+        return slot(deal.pos, deal.slots[index]);
+    }
+
+    /** Where Cobblemon draws a ball of this party slot. */
+    static Vec3 slot(BlockPos pos, int partySlot) {
+        float[] offset = slots()[Mth.clamp(partySlot, 0, slots().length - 1)];
+        BlockState state = Minecraft.getInstance().level.getBlockState(pos);
         Vector3f at = new Matrix4f().translation(0.5F, 0.5F, 0.5F)
                 .rotateY(-facing(state) * Mth.DEG_TO_RAD)
                 .scale(SCALE)
                 .transformPosition(new Vector3f(offset[0], BALL_HEIGHT, offset[1]));
-        return Vec3.atLowerCornerOf(deal.pos).add(at.x, at.y, at.z);
+        return Vec3.atLowerCornerOf(pos).add(at.x, at.y, at.z);
     }
 
     /** The middle of the tray, where the hand aims. */
     static Vec3 center(HealingDeal deal) {
-        return Vec3.atLowerCornerOf(deal.pos).add(0.5, 0.5 + SCALE * BALL_HEIGHT, 0.5);
+        return center(deal.pos);
+    }
+
+    static Vec3 center(BlockPos pos) {
+        return Vec3.atLowerCornerOf(pos).add(0.5, 0.5 + SCALE * BALL_HEIGHT, 0.5);
     }
 
     private static float facing(BlockState state) {

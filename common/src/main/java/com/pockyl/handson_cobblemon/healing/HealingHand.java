@@ -56,7 +56,8 @@ public final class HealingHand {
                                  PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
         Minecraft minecraft = Minecraft.getInstance();
         HealingDeal deal = player == minecraft.player ? HealingDeals.ofUser(player.getUUID()) : null;
-        if (deal == null || player.isInvisible()) {
+        // The balls of a tracked hand (VR) lie in the real one.
+        if (deal == null || deal.palm != null || player.isInvisible()) {
             return false;
         }
         float now = HealingDeals.now(partialTick);
