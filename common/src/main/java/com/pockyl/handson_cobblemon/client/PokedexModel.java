@@ -20,12 +20,12 @@ import java.util.List;
  * held. Split into its two halves at the hinge so the device can be opened the rest of the way. Cobblemon bakes it as a
  * standalone model under a loader-specific variant; nothing of it is copied.
  */
-final class PokedexModel {
+public final class PokedexModel {
     /** NeoForge's and Fabric's variant names for models baked outside the blockstates and items. */
     private static final String[] STANDALONE_VARIANTS = {"standalone", "fabric_resource"};
 
     /** How far each half of the model in the hand is turned up from flat. */
-    static final float HALF_OPEN = 22.5F;
+    public static final float HALF_OPEN = 22.5F;
 
     private static BakedModel cachedModel;
     private static Halves cachedHalves;

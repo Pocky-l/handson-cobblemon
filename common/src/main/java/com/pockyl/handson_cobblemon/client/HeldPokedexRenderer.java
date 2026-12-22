@@ -284,6 +284,46 @@ public final class HeldPokedexRenderer {
         poseStack.popPose();
     }
 
+    /** Whether Cobblemon's model of this Pokedex is known, so that the device can be drawn here. */
+    public static boolean knows(ItemStack stack) {
+        return PokedexModel.halves(stack) != null;
+    }
+
+    /** The model's own space where the game puts it into a right hand in first person: the pose before it is the hand's. */
+    public static void toRightHand(ItemStack stack, PoseStack poseStack) {
+        BakedModel model = stack.getItem() instanceof PokedexItem pokedex ? PokedexModel.model(pokedex) : null;
+        if (model != null) {
+            model.getTransforms().getTransform(ItemDisplayContext.FIRST_PERSON_RIGHT_HAND).apply(false, poseStack);
+        }
+        poseStack.translate(-0.5F, -0.5F, -0.5F);
+    }
+
+    /**
+     * The whole device with nothing of the hands or the view, for a tracked hand (VR).
+     *
+     * @param poseStack the model's own space
+     * @param halfTurn  how far each half is turned up from flat, degrees ({@link PokedexModel#HALF_OPEN} as it lies in the hand)
+     * @param live      whether its displays show the live screen, else the model's own
+     */
+    public static void device(PoseStack poseStack, MultiBufferSource buffer, ItemStack stack, float halfTurn, boolean live,
+                              int packedLight) {
+        PokedexModel.Halves halves = PokedexModel.halves(stack);
+        if (halves == null) {
+            return;
+        }
+        float unfolded = PokedexModel.HALF_OPEN - halfTurn;
+        VertexConsumer body = buffer.getBuffer(Sheets.translucentCullBlockSheet());
+        half(poseStack, body, halves.left(), unfolded, packedLight);
+        half(poseStack, body, halves.right(), -unfolded, packedLight);
+        if (unfolded > 0.0F) {
+            spine(poseStack.last(), body, halves.body(), packedLight);
+        }
+        if (live) {
+            panels(poseStack, buffer, halfTurn);
+            frame(poseStack, buffer.getBuffer(Sheets.translucentCullBlockSheet()), halfTurn, halves.body(), packedLight);
+        }
+    }
+
     /**
      * One half's display plane, local to clip space, as {@link DisplayRay} takes it: x across and y up the face from its
      * middle (as if the half lay flat), z = 0 on the panel.

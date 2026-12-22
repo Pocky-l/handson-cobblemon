@@ -19,11 +19,13 @@ import com.pockyl.handson_cobblemon.station.PcBehavior;
 import com.pockyl.handson_cobblemon.client.HeldPokedex;
 import com.pockyl.handson_cobblemon.client.LecternDisplay;
 import com.pockyl.handson_cobblemon.client.PokedexDisplay;
+import com.pockyl.handson_cobblemon.client.vr.VrPokedex;
+import com.pockyl.handson_cobblemon.client.vr.VrScan;
 
 /**
  * Every way Cobblemon opens its Pokedex screen ends in {@code setScreen}: the one from the item in hand is held up instead,
  * the PC's screen sent for a PC station goes onto its monitor, the pasture's onto its small monitor, and the one a lectern
- * sends for its station onto the Pokedex lying there.
+ * sends for its station onto the Pokedex lying there. With tracked hands (VR) the Pokedex opens in the hand without any screen.
  * Each frame starts with the Pokedex displays' picture, each tick ends with the live Pokedex screen's tick. While that
  * picture is drawn, the display stands for the window (so do the TM Machine's and the PC's displays at their stations): Cobblemon's tooltips bind "the main target" around their blur, and
  * all that followed them would land on the window instead of the display.
@@ -32,7 +34,16 @@ import com.pockyl.handson_cobblemon.client.PokedexDisplay;
 abstract class MinecraftMixin {
     @Inject(method = "setScreen", at = @At("HEAD"), cancellable = true)
     private void handson_cobblemon$pcOnMonitor(Screen screen, CallbackInfo ci) {
-        if (PcBehavior.onSetScreen(screen) || LecternBehavior.onSetScreen(screen) || PastureBehavior.onSetScreen(screen)) {
+        if (VrPokedex.onSetScreen(screen) || PcBehavior.onSetScreen(screen) || LecternBehavior.onSetScreen(screen)
+                || PastureBehavior.onSetScreen(screen)) {
+            ci.cancel();
+        }
+    }
+
+    /** In VR the use button puts away the Pokedex it opened. */
+    @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
+    private void handson_cobblemon$putAwayInVr(CallbackInfo ci) {
+        if (VrPokedex.onUse()) {
             ci.cancel();
         }
     }
@@ -49,6 +60,7 @@ abstract class MinecraftMixin {
         // Cobblemon advances its models' animations by this value, and the partial tick ran them too fast.
         float frameTicks = ((Minecraft) (Object) this).getTimer().getRealtimeDeltaTicks();
         PokedexDisplay.beforeFrame(frameTicks);
+        VrScan.beforeFrame(frameTicks);
         LecternDisplay.beforeFrame(frameTicks);
         ScreenDisplay.beforeFrames(frameTicks);
     }
@@ -57,6 +69,7 @@ abstract class MinecraftMixin {
     private void handson_cobblemon$tickPokedexDisplays(CallbackInfo ci) {
         LeftWorld.tick();
         PokedexDisplay.tick();
+        VrPokedex.tick();
     }
 
     @Inject(method = "getMainRenderTarget", at = @At("HEAD"), cancellable = true)

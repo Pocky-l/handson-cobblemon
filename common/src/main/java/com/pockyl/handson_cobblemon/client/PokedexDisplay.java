@@ -12,7 +12,9 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import org.joml.Vector2f;
 
+import com.pockyl.diegesis.api.client.WorldHands;
 import com.pockyl.handson_cobblemon.HandsOnConfig;
+import com.pockyl.handson_cobblemon.client.vr.VrPokedex;
 
 /**
  * Keeps the device's displays showing the live Pokedex screen whenever a Pokedex is in a hand: every frame while it is up
@@ -28,6 +30,12 @@ public final class PokedexDisplay {
     /** A screen drawn this recently is still on a display and goes on ticking (its Pokemon moves). */
     private static final long TICK_WHILE_DRAWN_MS = 500L;
 
+    /** In a tracked hand (VR) with no finger at it: often enough for what moves on it, at a third of the cost of every frame. */
+    private static final long VR_FRAME_MS = 33L;
+    /** The most ticks one picture there makes up for. */
+    private static final float VR_MOST_TICKS = 2.0F;
+
+    private static float vrTicks;
     private static PokedexGUI drawn;
     private static long drawnAt;
 
@@ -41,6 +49,16 @@ public final class PokedexDisplay {
         if (player == null || minecraft.level == null) {
             return;
         }
+        if (VrPokedex.isShown()) {
+            vrTicks = Math.min(vrTicks + partialTick, VR_MOST_TICKS);
+            // Under a menu it keeps its last picture.
+            if (minecraft.screen == null && (VrPokedex.isTouched() || Util.getMillis() - drawnAt >= VR_FRAME_MS)) {
+                Vector2f at = VrPokedex.cursor();
+                draw(VrPokedex.screen(), Mth.floor(at.x), Mth.floor(at.y), vrTicks);
+                vrTicks = 0.0F;
+            }
+            return;
+        }
         Window window = minecraft.getWindow();
         double mouseX = minecraft.mouseHandler.xpos() * window.getGuiScaledWidth() / window.getScreenWidth();
         double mouseY = minecraft.mouseHandler.ypos() * window.getGuiScaledHeight() / window.getScreenHeight();
@@ -50,7 +68,9 @@ public final class PokedexDisplay {
             draw(up, Mth.floor(at.x), Mth.floor(at.y), partialTick);
             return;
         }
-        if (minecraft.screen != null || !minecraft.options.getCameraType().isFirstPerson() || minecraft.options.hideGui
+        // Hiding the HUD hides the hands too, but not tracked ones.
+        if (minecraft.screen != null || !minecraft.options.getCameraType().isFirstPerson()
+                || minecraft.options.hideGui && !WorldHands.isTracking()
                 || CobblemonClient.INSTANCE.getPokedexUsageContext().getScanningGuiOpen()) {
             return;
         }
@@ -89,7 +109,7 @@ public final class PokedexDisplay {
      * True when the item the game is drawing in a hand is the Pokedex whose displays show the drawn picture: lit by
      * Cobblemon's own rule (it lights the main hand's Pokedex, and the off hand's while the main hand holds none).
      */
-    static boolean shows(LivingEntity player, ItemStack stack) {
+    public static boolean shows(LivingEntity player, ItemStack stack) {
         if (drawn == null || !HandsOnConfig.on(HandsOnConfig.LIVE_DISPLAYS) || !DisplayTexture.ready()
                 || !(stack.getItem() instanceof PokedexItem pokedex)
                 || pokedex.getType() != drawn.getType()) {

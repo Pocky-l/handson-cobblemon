@@ -14,6 +14,7 @@ import org.joml.Matrix4f;
 
 import com.pockyl.handson_cobblemon.HandsOnConfig;
 import com.pockyl.handson_cobblemon.client.HeldPokedex;
+import com.pockyl.handson_cobblemon.client.vr.VrPokedex;
 import com.pockyl.handson_cobblemon.net.ModNetwork;
 import com.pockyl.handson_cobblemon.net.PokedexSync;
 
@@ -140,8 +141,9 @@ public final class OthersPokedex {
     }
 
     private static void send() {
-        boolean up = HeldPokedex.isOpen();
-        boolean offHand = HeldPokedex.heldHand() == InteractionHand.OFF_HAND;
+        boolean vr = VrPokedex.isOpen();
+        boolean up = vr || HeldPokedex.isOpen();
+        boolean offHand = (vr ? VrPokedex.hand() : HeldPokedex.heldHand()) == InteractionHand.OFF_HAND;
         if (up != sentUp || up && offHand != sentOffHand) {
             ModNetwork.sendToServer(new PokedexSync.Raise(up, offHand));
             sentUp = up;

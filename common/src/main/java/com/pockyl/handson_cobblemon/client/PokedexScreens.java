@@ -86,7 +86,7 @@ public final class PokedexScreens {
      * The screen to show for one Cobblemon has just opened from the item in hand: the kept one, unless the new one was
      * opened at a Pokemon the kept one is not on.
      */
-    static PokedexGUI opened(PokedexGUI opened) {
+    public static PokedexGUI opened(PokedexGUI opened) {
         PokedexGUI kept = live(opened.getType());
         ResourceLocation wanted = opened.getInitSpecies();
         if (kept != null && (wanted == null || wanted.equals(species(kept)))) {

@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
+import com.pockyl.handson_cobblemon.client.vr.VrPokedex;
 import com.pockyl.handson_cobblemon.net.ModNetwork;
 import com.pockyl.handson_cobblemon.net.ModNetworkClient;
 import com.pockyl.handson_cobblemon.net.ModPayloads;
@@ -27,6 +28,7 @@ public final class HandsOnCobblemonFabricClient implements ClientModInitializer 
         ModNetworkClient.init();
         Stations.initClient();
         VrPetting.register();
+        VrPokedex.register();
     }
 
     private static <T extends CustomPacketPayload> void toClient(ModPayloads.ToClient<T> payload) {

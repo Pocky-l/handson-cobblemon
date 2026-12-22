@@ -17,6 +17,7 @@ import org.joml.Vector3f;
 
 import com.pockyl.diegesis.api.client.WorldHands;
 import com.pockyl.handson_cobblemon.HandsOnConfig;
+import com.pockyl.handson_cobblemon.client.vr.VrPokedex;
 
 /**
  * The Pokedex taken up in both hands: when it is up, how far along its way it is, and where its displays were last drawn.
@@ -87,8 +88,9 @@ public final class HeldPokedex {
     /**
      * Called for every screen the game is about to show: Cobblemon's Pokedex screen opened from the item in hand is
      * taken up in the hands instead. One opened from a block, while the hands cannot be seen, or without Cobblemon's
-     * model of the device, stays as it is. So does one opened in VR: the VR mod draws the hands itself and never asks for
-     * ours, so Cobblemon's own screen hangs before the player there and is worked by the controller's ray.
+     * model of the device, stays as it is. So does one opened in VR: with tracked hands {@link VrPokedex} has
+     * taken it before this is asked; seated, the VR mod draws the hands itself and never asks for ours, so Cobblemon's own
+     * screen hangs before the player there and is worked by the controller's ray.
      */
     public static Screen hold(Screen screen) {
         if (!(screen instanceof PokedexGUI pokedex) || pokedex.getBlockPos() != null || !HandsOnConfig.on(HandsOnConfig.HELD_POKEDEX)) {
@@ -99,9 +101,7 @@ public final class HeldPokedex {
                 || WorldHands.isVr()) {
             return screen;
         }
-        InteractionHand hand = minecraft.player.isUsingItem() && minecraft.player.getUseItem().getItem() instanceof PokedexItem
-                ? minecraft.player.getUsedItemHand()
-                : minecraft.player.getMainHandItem().getItem() instanceof PokedexItem ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
+        InteractionHand hand = handOf(minecraft.player);
         ItemStack stack = minecraft.player.getItemInHand(hand);
         if (!(stack.getItem() instanceof PokedexItem) || PokedexModel.halves(stack) == null) {
             return screen;
@@ -113,6 +113,12 @@ public final class HeldPokedex {
         heldStack = stack.copy();
         heldHand = hand;
         return new HoldScreen(live);
+    }
+
+    /** The hand whose Pokedex Cobblemon opens a screen for: the one in use, else the main hand's, else the off hand's. */
+    public static InteractionHand handOf(LocalPlayer player) {
+        return player.isUsingItem() && player.getUseItem().getItem() instanceof PokedexItem ? player.getUsedItemHand()
+                : player.getMainHandItem().getItem() instanceof PokedexItem ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND;
     }
 
     static void raise(HoldScreen screen) {
@@ -237,7 +243,8 @@ public final class HeldPokedex {
      * that picture when the key is let go. Takes the Pokedex in use as the one held.
      */
     public static boolean pressing(LocalPlayer player) {
-        if (isShown() || !player.isUsingItem() || !(player.getUseItem().getItem() instanceof PokedexItem)) {
+        if (isShown() || WorldHands.isTracking() || !player.isUsingItem()
+                || !(player.getUseItem().getItem() instanceof PokedexItem)) {
             return false;
         }
         Minecraft minecraft = Minecraft.getInstance();

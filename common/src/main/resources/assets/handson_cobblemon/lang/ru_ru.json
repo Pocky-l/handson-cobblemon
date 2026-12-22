@@ -62,6 +62,8 @@
   "handson_cobblemon.config.pokedex_motion.hint": "Дыхание, покачивание и запаздывание покедекса",
   "handson_cobblemon.config.walk_with_pokedex": "Ходьба с покедексом",
   "handson_cobblemon.config.walk_with_pokedex.hint": "Ходить, прыгать и красться с поднятым покедексом, если не печатаешь",
+  "handson_cobblemon.config.vr_pokedex_size": "Размер покедекса в VR",
+  "handson_cobblemon.config.vr_pokedex_size.hint": "Насколько большой открытый покедекс в руке",
   "handson_cobblemon.config.others_pokedex": "Покедекс других",
   "handson_cobblemon.config.others_pokedex.hint": "Игроки рядом тоже держат покедекс в руках",
   "handson_cobblemon.config.petting": "Поглаживание",

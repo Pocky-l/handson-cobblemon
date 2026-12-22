@@ -50,7 +50,10 @@
     "touch.TouchIrisHandMixin",
     "touch.TouchLivingRendererMixin",
     "touch.TouchMinecraftMixin",
-    "touch.TouchPlayerModelMixin"
+    "touch.TouchPlayerModelMixin",
+    "vr.PokedexScannerRendererMixin",
+    "vr.PokemonScannerMixin",
+    "vr.WindowMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -26,6 +26,7 @@ import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
 
+import com.pockyl.diegesis.api.client.WorldHands;
 import com.pockyl.handson_cobblemon.HandsOnCobblemon;
 
 import java.io.IOException;
@@ -42,6 +43,11 @@ public final class DisplayTexture {
 
     /** Share of the window's width the raised displays take, roughly: it picks the texture's pixels per GUI pixel. */
     private static final float DISPLAY_SHARE = 0.6F;
+    /**
+     * Pixels of the texture per GUI pixel while the hands are tracked (VR), where the window says nothing about the eyes: a power
+     * of two, so the screen's pixels stay whole in every smaller level the eyes read it at.
+     */
+    private static final int VR_SCALE = 8;
     /** Sharper at a slant, as the hand holds it; more costs only on the GPU's texture reads. */
     private static final float ANISOTROPY = 8.0F;
 
@@ -320,7 +326,8 @@ public final class DisplayTexture {
     }
 
     private static void prepare(Minecraft minecraft) {
-        int wanted = Mth.clamp(Mth.ceil(minecraft.getWindow().getWidth() * DISPLAY_SHARE / DisplayLayout.SCREEN_WIDTH), 2, 8);
+        int wanted = WorldHands.isTracking() ? VR_SCALE
+                : Mth.clamp(Mth.ceil(minecraft.getWindow().getWidth() * DISPLAY_SHARE / DisplayLayout.SCREEN_WIDTH), 2, 8);
         int width = DisplayLayout.SCREEN_WIDTH * wanted;
         int height = DisplayLayout.SCREEN_HEIGHT * wanted;
         if (target == null) {

@@ -8,6 +8,7 @@ import net.minecraft.client.gui.screens.options.OptionsSubScreen;
 import net.minecraft.network.chat.Component;
 
 import com.pockyl.handson_cobblemon.HandsOnCobblemon;
+import com.pockyl.diegesis.api.client.WorldHands;
 import com.pockyl.handson_cobblemon.HandsOnConfig;
 import com.pockyl.handson_cobblemon.HandsOnConfig.Option;
 
@@ -25,6 +26,9 @@ public final class ConfigScreen extends OptionsSubScreen {
         list.addSmall(toggle(HandsOnConfig.LIVE_DISPLAYS), toggle(HandsOnConfig.WALK_WITH_POKEDEX));
         list.addSmall(slider(HandsOnConfig.POKEDEX_DISTANCE), slider(HandsOnConfig.POKEDEX_TILT));
         list.addSmall(slider(HandsOnConfig.POKEDEX_MOTION), toggle(HandsOnConfig.OTHERS_POKEDEX));
+        if (WorldHands.isVr()) {
+            list.addBig(slider(HandsOnConfig.VR_POKEDEX_SIZE));
+        }
         list.addSmall(toggle(HandsOnConfig.PETTING), toggle(HandsOnConfig.COME_TO_HAND));
         list.addSmall(toggle(HandsOnConfig.FEEDING), toggle(HandsOnConfig.HEALING));
         list.addSmall(toggle(HandsOnConfig.CAMPFIRE_POT), toggle(HandsOnConfig.TM_MACHINE));

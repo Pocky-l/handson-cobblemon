@@ -62,6 +62,8 @@
   "handson_cobblemon.config.pokedex_motion.hint": "Breath, sway and lag of the Pokedex held up",
   "handson_cobblemon.config.walk_with_pokedex": "Walk with Pokedex",
   "handson_cobblemon.config.walk_with_pokedex.hint": "Walk, jump and sneak with the Pokedex up, unless typing",
+  "handson_cobblemon.config.vr_pokedex_size": "Pokedex size in VR",
+  "handson_cobblemon.config.vr_pokedex_size.hint": "How big the opened Pokedex is in your hand",
   "handson_cobblemon.config.others_pokedex": "Others' Pokedex",
   "handson_cobblemon.config.others_pokedex.hint": "Players around hold their Pokedex up in both hands too",
   "handson_cobblemon.config.petting": "Petting",
