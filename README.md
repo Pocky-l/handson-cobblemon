@@ -41,10 +41,16 @@
 <p align="center"><img src="docs/showcase/healing.gif" width="720" alt="Six Poke Balls laid by hand onto the Healing Machine's tray and taken back when the party is healed"></p>
 <p align="center"><em>Your hand puts the Poke Balls on the tray and takes them back. Healing takes no longer than before.</em></p>
 
+<h2 align="center">By hand in VR</h2>
+<p align="center"><em>With <a href="https://www.curseforge.com/minecraft/mc-mods/vivecraft">Vivecraft</a>, playing standing, the Pokedex is in your hand and you tap it with a finger of the other one. The PC, TM Machine, pasture and the Pokedex on a lectern are tapped on their screens too.<br>You stroke a Pokemon with your own hand, and it eats a berry or takes medicine when you hold it out.</em></p>
+
 <hr>
 
 <h3 align="center">Getting started</h3>
 <p align="center">The mod and <a href="https://www.curseforge.com/minecraft/mc-mods/cobblemon">Cobblemon</a> go <strong>on the server and on every client</strong>. Clients also need <a href="https://www.curseforge.com/minecraft/mc-mods/diegesis">Diegesis</a>.<br>On <a href="https://fabricmc.net">Fabric</a>, the server needs Diegesis too, and both sides need <a href="https://www.curseforge.com/minecraft/mc-mods/fabric-api">Fabric API</a>.<br>No blocks or items are added. Every part can be turned off in the mod's options.</p>
+
+<p align="center"><strong>Works with</strong></p>
+<p align="center"><a href="https://www.curseforge.com/minecraft/mc-mods/vivecraft"><img src="docs/compat/vivecraft.png" width="48" height="48" alt="Vivecraft" title="Vivecraft - Pokedex, petting and feeding with your own hands in VR"></a><br>✅ <strong><a href="https://www.curseforge.com/minecraft/mc-mods/vivecraft">Vivecraft</a></strong> (optional) - the Pokedex, the machines' screens, petting and feeding with your own hands in VR</p>
 
 <p align="center"><a href="https://discord.gg/mGkPKccJEf"><img src="https://raw.githubusercontent.com/Pocky-l/handson-delight/main/docs/badges/discord.png" width="242" height="28" alt="Discord: Pocky's Kitchen"></a><br>Bug reports, questions and ideas are welcome in <a href="https://discord.gg/mGkPKccJEf">Pocky's Kitchen</a>, our Discord server.</p>
 

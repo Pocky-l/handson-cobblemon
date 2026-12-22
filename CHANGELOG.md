@@ -4,6 +4,21 @@ All notable changes to this mod are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - Unreleased
+### Added
+- In VR ([Vivecraft](https://www.curseforge.com/minecraft/mc-mods/vivecraft)), played standing, the Pokedex opens in your hand: tap and scroll it with a finger of the other hand, or take it by the frame with both and pull it bigger.
+- In VR you scan Pokemon through a glass pane over the Pokedex in your hand.
+- In VR you stroke a Pokemon with your own hand, and an open palm held out low calls it to you.
+- In VR you hold a berry, medicine, evolution stone or TM out to your own Pokemon and it takes it, without a button.
+- In VR the PC, the TM Machine, the pasture and the Pokedex on a lectern are worked with a finger right on their screens, and typing brings up the headset's keyboard.
+- The options in game have a size for the Pokedex in VR.
+
+### Changed
+- The server and every player need 1.1.0: a side with 1.0.0 is refused at the join with a message that says so.
+
+### Fixed
+- In VR the Pokedex no longer opens as an empty panel that only Escape closes.
+
 ## [1.0.0] - 2026-12-22
 ### Added
 - Using the Pokedex raises it in both hands like a tablet: you click, scroll and search right on its two displays with the world still in view.
