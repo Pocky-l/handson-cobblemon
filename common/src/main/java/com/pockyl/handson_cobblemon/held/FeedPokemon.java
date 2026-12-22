@@ -58,6 +58,10 @@ public final class FeedPokemon {
     /** An item given to hold in flight, and how far above the palm it lies. */
     private static final float GLIDE_SIZE = 0.4F;
     private static final double GLIDE_ABOVE_PALM = 0.04;
+    /** The size of the same item in a real hand, where its flight begins. */
+    private static final float REAL_SIZE = 0.54F;
+    /** A stone or TM pressed on by a real hand goes this deep into the Pokemon (blocks). */
+    private static final double SINKS = 0.1;
     private static final double ARC_BASE = 0.2;
     private static final double ARC_PER_BLOCK = 0.12;
     /**
@@ -88,11 +92,15 @@ public final class FeedPokemon {
         if (actor == null) {
             return;
         }
-        float now = Feeding.now(partialTick);
+        float now = gesture.time(Feeding.now(partialTick));
         FeedSpot.Spot spot = FeedSpot.of(pokemon, actor, partialTick);
         Vec3 feet = pokemon.getPosition(partialTick);
+        if (gesture.real) {
+            VrGive.follow(gesture);
+        }
         drawToss(minecraft, gesture, spot, feet, now, poseStack, buffer, packedLight);
         drawGlide(minecraft, gesture, spot, feet, now, poseStack, buffer, packedLight);
+        drawPressed(gesture, now, poseStack, buffer, packedLight);
         if (pokemon.isEvolving()) {
             // Its evolution has started: Cobblemon's own animation is left alone.
             return;
@@ -113,13 +121,15 @@ public final class FeedPokemon {
             body.translate(0.0F, CATCH_RISE * snap, 0.0F);
         } else {
             float lean = gesture.lean(now);
-            Vec3 to = holding ? spot.hold(FeedItems.Gesture.HOLD, 1.0F) : spot.palm();
+            Vec3 to = gesture.real && gesture.item != null ? gesture.item.at()
+                    : holding ? spot.hold(FeedItems.Gesture.HOLD, 1.0F) : spot.palm();
             if (gesture.kind == FeedItems.Gesture.DRINK) {
                 // A tall Pokemon bends to the bottle's neck while it drinks, a small one barely moves: it is at its mouth.
                 float side = actor instanceof Player player
                         && (gesture.hand == InteractionHand.MAIN_HAND) == (player.getMainArm() == HumanoidArm.RIGHT) ? 1.0F : -1.0F;
                 float pour = gesture.pour(now);
-                to = spot.hold(FeedItems.Gesture.DRINK, side).add(FeedSpot.top(FeedItems.Gesture.DRINK, spot, side, pour, now)
+                to = gesture.real && gesture.item != null ? gesture.item.end()
+                        : spot.hold(FeedItems.Gesture.DRINK, side).add(FeedSpot.top(FeedItems.Gesture.DRINK, spot, side, pour, now)
                         .scale(NECK));
                 snap = gesture.contact(now) * (0.4F + 0.6F * pour);
             }
@@ -181,7 +191,7 @@ public final class FeedPokemon {
             return shown;
         }
         float partialTick = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(true);
-        float glide = gesture.glide(Feeding.now(partialTick));
+        float glide = gesture.glide(gesture.time(Feeding.now(partialTick)));
         // Before it takes it, what it held; while the items fly, neither (they are drawn in flight); then Cobblemon's own.
         return glide < 0.0F ? gesture.before : glide < 1.0F ? ItemStack.EMPTY : shown;
     }
@@ -194,13 +204,32 @@ public final class FeedPokemon {
             return;
         }
         float t = FeedGesture.ease(u);
-        Vec3 palm = spot.hold(FeedItems.Gesture.HOLD, 1.0F).add(0.0, GLIDE_ABOVE_PALM, 0.0);
+        boolean real = gesture.real && gesture.item != null;
+        Vec3 palm = real ? gesture.item.at() : spot.hold(FeedItems.Gesture.HOLD, 1.0F).add(0.0, GLIDE_ABOVE_PALM, 0.0);
+        float atPalm = real ? REAL_SIZE : GLIDE_SIZE;
         if (!gesture.stack.isEmpty()) {
-            drawItem(minecraft, gesture.stack, palm.lerp(spot.place(), t), feet, GLIDE_SIZE, 0.0F, poseStack, buffer, packedLight);
+            drawItem(minecraft, gesture.stack, palm.lerp(spot.place(), t), feet, Mth.lerp(t, atPalm, GLIDE_SIZE), 0.0F, poseStack,
+                    buffer, packedLight);
         }
         if (!gesture.returned.isEmpty()) {
-            drawItem(minecraft, gesture.returned, spot.back().lerp(palm, t), feet, GLIDE_SIZE, 0.0F, poseStack, buffer, packedLight);
+            drawItem(minecraft, gesture.returned, spot.back().lerp(palm, t), feet, Mth.lerp(t, GLIDE_SIZE, atPalm), 0.0F, poseStack,
+                    buffer, packedLight);
         }
+    }
+
+    /** A stone or TM a real hand pressed to the Pokemon: it left the hand there and sinks in, whatever the hand does. */
+    private static void drawPressed(FeedGesture gesture, float now, PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
+        FeedGesture.Serving serving = gesture.isSinking(now) ? gesture.inHand(now) : null;
+        if (serving == null) {
+            return;
+        }
+        float in = Mth.clamp((now - gesture.touchAt(serving)) / (gesture.itemGoneAt(serving) - gesture.touchAt(serving)), 0.0F, 1.0F);
+        Vec3 from = gesture.pressedAt.at().add(gesture.pressedAt.normal().scale(gesture.pressedAt.over()));
+        Vec3 at = from.lerp(gesture.pressedAt.at().subtract(gesture.pressedAt.normal().scale(SINKS)), FeedGesture.ease(in));
+        poseStack.pushPose();
+        poseStack.translate(at.x, at.y, at.z);
+        gesture.pressedAs.drawInWorld(gesture.stack, gesture.itemScale(serving, now), poseStack, buffer, packedLight);
+        poseStack.popPose();
     }
 
     /** An item in the world at {@code at}, turned to the camera, of {@code size}, rolled by {@code roll} degrees. */
@@ -222,7 +251,7 @@ public final class FeedPokemon {
     /**
      * Called with the pose at the entity's feet after its model was drawn: the glow where a stone or TM touched, facing
      * the eyes, at the item pressed to the Pokemon and, when it was held out from too far, on the Pokemon where it would
-     * have touched too. Drawn after the model: the glow writes no depth, so a body drawn after it would cover it.
+     * have touched too. Drawn after the model: a body drawn after it would cover it.
      */
     public static void afterModel(LivingEntity entity, float partialTick, PoseStack poseStack, MultiBufferSource buffer) {
         if (!(entity instanceof PokemonEntity pokemon)) {
@@ -234,31 +263,34 @@ public final class FeedPokemon {
             return;
         }
         Entity actor = minecraft.level.getEntity(gesture.actorId);
-        float now = Feeding.now(partialTick);
+        float now = gesture.time(Feeding.now(partialTick));
         float t = gesture.glow(now);
         if (actor == null || t < 0.0F) {
             return;
         }
         FeedSpot.Spot spot = FeedSpot.of(pokemon, actor, partialTick);
         Vec3 feet = pokemon.getPosition(partialTick);
+        if (gesture.pressedAt != null) {
+            glowAt(minecraft, feet.add(gesture.pressedAt.at()), feet, t, 1.0F, poseStack, buffer.getBuffer(FeedGlowType.GLOW));
+            return;
+        }
         float side = actor instanceof Player player
                 && (gesture.hand == InteractionHand.MAIN_HAND) == (player.getMainArm() == HumanoidArm.RIGHT) ? 1.0F : -1.0F;
         Vec3 held = FeedSpot.held(gesture.kind, spot, side, 1.0F);
-        glowAt(minecraft, held, feet, t, 1.0F, poseStack, buffer);
+        VertexConsumer glow = buffer.getBuffer(RenderType.lightning());
+        glowAt(minecraft, held, feet, t, 1.0F, poseStack, glow);
         Vec3 touch = spot.touch(gesture.kind);
         if (held.distanceToSqr(touch) > 0.2 * 0.2) {
-            glowAt(minecraft, touch, feet, t, 0.7F, poseStack, buffer);
+            glowAt(minecraft, touch, feet, t, 0.7F, poseStack, glow);
         }
     }
 
-    private static void glowAt(Minecraft minecraft, Vec3 at, Vec3 feet, float t, float size, PoseStack poseStack,
-                               MultiBufferSource buffer) {
+    private static void glowAt(Minecraft minecraft, Vec3 at, Vec3 feet, float t, float size, PoseStack poseStack, VertexConsumer glow) {
         Quaternionf facing = minecraft.gameRenderer.getMainCamera().rotation();
         Vec3 eye = minecraft.gameRenderer.getMainCamera().getPosition();
         Vec3 near = at.add(eye.subtract(at).normalize().scale(GLOW_OUT)).subtract(feet);
         Vector3f right = facing.transform(new Vector3f(1.0F, 0.0F, 0.0F));
         Vector3f up = facing.transform(new Vector3f(0.0F, 1.0F, 0.0F));
-        VertexConsumer glow = buffer.getBuffer(RenderType.lightning());
         float out = 1.0F - (1.0F - t) * (1.0F - t);
         float fade = (float) Math.pow(1.0F - t, 1.5);
         float radius = Mth.lerp(out, GLOW_FROM, GLOW_TO) * size;

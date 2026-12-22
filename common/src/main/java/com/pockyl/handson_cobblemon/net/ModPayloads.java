@@ -8,6 +8,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 
 import com.pockyl.handson_cobblemon.HandsOnCobblemon;
+import com.pockyl.handson_cobblemon.held.FeedReach;
 import com.pockyl.handson_cobblemon.held.FeedSync;
 import com.pockyl.handson_cobblemon.station.PotScoop;
 
@@ -21,7 +22,7 @@ public final class ModPayloads {
      * The payloads' version: sides of another version are refused at the join, whatever the mod's own version. Raised when a
      * payload's data changes and when a payload is added or removed, never for anything else.
      */
-    public static final String VERSION = "1";
+    public static final String VERSION = "2";
 
     private static Consumer<PetRelayPayload> petRelayHandler = payload -> {
     };
@@ -31,6 +32,7 @@ public final class ModPayloads {
             new ToServer<>(PetRelay.Call.TYPE, PetRelay.Call.CODEC, PetRelay::onCall),
             new ToServer<>(PotScoop.Payload.TYPE, PotScoop.Payload.CODEC, PotScoop::onScoop),
             new ToServer<>(FeedSync.Given.TYPE, FeedSync.Given.CODEC, FeedSync::onGiven),
+            new ToServer<>(FeedReach.At.TYPE, FeedReach.At.CODEC, FeedReach::onAt),
             new ToServer<>(PokedexSync.Raise.TYPE, PokedexSync.Raise.CODEC, PokedexSync::onRaise));
 
     public static final List<ToClient<?>> TO_CLIENT = List.of(

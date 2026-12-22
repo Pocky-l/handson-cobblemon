@@ -237,18 +237,12 @@ final class PetSpot {
         Vec3 local = head.inHead(palm.subtract(head.crown));
         double above = head.box.above(local);
         if (sideAllowed(pokemon, actor)) {
-            Vec3 feet = pokemon.getPosition(partialTick);
-            double rx = Math.max(pokemon.getBbWidth() * 0.5 * FLANK_WIDTH, 0.05);
-            double ry = Math.max(pokemon.getBbHeight() * 0.5, 0.05);
-            Vec3 off = palm.subtract(feet).subtract(0.0, ry, 0.0);
-            double out = Math.max(scaled(off, rx, ry).length(), 1.0E-3);
-            double overSide = off.length() * (1.0 - 1.0 / out);
-            if (overSide < above) {
-                Vec3 at = palm.subtract(off).add(off.scale(1.0 / out));
-                Vec3 normal = outward(pokemon, partialTick, at);
+            PetSkin body = body(pokemon, palm, partialTick);
+            if (body.over() < above) {
+                Vec3 normal = body.normal();
                 Vec3 across = new Vec3(-normal.z, 0.0, normal.x);
                 across = across.lengthSqr() < 1.0E-6 ? new Vec3(1.0, 0.0, 0.0) : across.normalize();
-                return new Fur(false, overSide, at, normal, Vec3.ZERO,
+                return new Fur(false, body.over(), body.at(), normal, Vec3.ZERO,
                         new Vec3(motion.dot(across), motion.dot(normal), motion.dot(across.cross(normal))), HEAD_MAX);
             }
         }
@@ -257,6 +251,29 @@ final class PetSpot {
                 (local.z - head.box.behind()) / head.box.halfLength()));
         return new Fur(true, above, head.crown.add(head.inWorld(fur.at())), head.inWorld(fur.normal()),
                 new Vec3(side.x, 0.0, side.z), head.inHead(motion), head.size);
+    }
+
+    /** The head's block or the rounded body, whichever this place is nearer to. */
+    static PetSkin skinNear(PokemonEntity pokemon, Vec3 place, float partialTick) {
+        Head head = headOrTop(pokemon, partialTick);
+        Vec3 local = head.inHead(place.subtract(head.crown));
+        double above = head.box.above(local);
+        PetSkin body = body(pokemon, place, partialTick);
+        if (body.over() < above) {
+            return body;
+        }
+        HeadBox.Fur fur = head.box.under(local);
+        return new PetSkin(above, head.crown.add(head.inWorld(fur.at())), head.inWorld(fur.normal()));
+    }
+
+    /** The rounded body under this place: straight out from its middle. */
+    private static PetSkin body(PokemonEntity pokemon, Vec3 place, float partialTick) {
+        double rx = Math.max(pokemon.getBbWidth() * 0.5 * FLANK_WIDTH, 0.05);
+        double ry = Math.max(pokemon.getBbHeight() * 0.5, 0.05);
+        Vec3 off = place.subtract(pokemon.getPosition(partialTick)).subtract(0.0, ry, 0.0);
+        double out = Math.max(scaled(off, rx, ry).length(), 1.0E-3);
+        Vec3 at = place.subtract(off).add(off.scale(1.0 / out));
+        return new PetSkin(off.length() * (1.0 - 1.0 / out), at, outward(pokemon, partialTick, at));
     }
 
     /** The head's frame, or for a model that tells nothing of its head one at the top of the box. */

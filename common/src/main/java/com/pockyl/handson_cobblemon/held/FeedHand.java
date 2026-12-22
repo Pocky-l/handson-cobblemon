@@ -82,7 +82,7 @@ public final class FeedHand {
                 || !(minecraft.level.getEntity(gesture.targetId) instanceof PokemonEntity pokemon)) {
             return false;
         }
-        float now = Feeding.now(partialTick);
+        float now = gesture.time(Feeding.now(partialTick));
         float e = gesture.contact(now);
         if (e <= 0.0F) {
             return false;

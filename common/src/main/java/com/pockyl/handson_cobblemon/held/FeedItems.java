@@ -1,11 +1,13 @@
 package com.pockyl.handson_cobblemon.held;
 
+import com.cobblemon.mod.common.CobblemonItemComponents;
 import com.cobblemon.mod.common.api.item.PokemonAndMoveSelectingItem;
 import com.cobblemon.mod.common.api.item.PokemonSelectingItem;
 import com.cobblemon.mod.common.item.AprijuiceItem;
 import com.cobblemon.mod.common.item.PokePuffItem;
 import com.cobblemon.mod.common.item.RegionalFoodItem;
 import com.cobblemon.mod.common.item.berry.BerryItem;
+import com.cobblemon.mod.common.item.components.FlavourComponent;
 import com.cobblemon.mod.common.item.interactive.BerryJuiceItem;
 import com.cobblemon.mod.common.item.interactive.CandyItem;
 import com.cobblemon.mod.common.item.interactive.ElixirItem;
@@ -28,6 +30,7 @@ import com.cobblemon.mod.common.item.interactive.ability.AbilityChangeItem;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -147,6 +150,20 @@ public final class FeedItems {
         Gesture gesture = gesture(stack);
         return gesture != null && gesture.pressed() && !(stack.getItem() instanceof PokemonSelectingItem)
                 && !(stack.getItem() instanceof PokemonAndMoveSelectingItem);
+    }
+
+    /**
+     * Given when a real hand (VR) holds it to the Pokemon: all of the above, but what Cobblemon uses from the click on the
+     * entity only from the main hand, as Cobblemon does, and no plain Poke Puff, which is the player's own food.
+     */
+    public static boolean isGivenByHand(ItemStack stack, InteractionHand hand) {
+        if (stack.getItem() instanceof PokePuffItem) {
+            FlavourComponent flavour = stack.get(CobblemonItemComponents.FLAVOUR);
+            if (flavour == null || flavour.getFlavours().isEmpty()) {
+                return false;
+            }
+        }
+        return givenAtClick(stack) || givenAfterMoveScreen(stack) || givenOnEntity(stack) && hand == InteractionHand.MAIN_HAND;
     }
 
     /** Given after Cobblemon's move screen. */

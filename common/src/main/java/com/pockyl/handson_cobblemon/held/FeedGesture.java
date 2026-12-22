@@ -5,6 +5,8 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
+import com.pockyl.handson_cobblemon.touch.PetSkin;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -60,6 +62,11 @@ final class FeedGesture {
     /** A refused serving: the head turned away, then the hand goes back with the item. */
     static final float REFUSE_TICKS = 14.0F;
     static final float REFUSE_HOLD_TICKS = 6.0F;
+    /** A real hand is out already: the Pokemon only has to notice it. */
+    static final float REAL_REACH_TICKS = 3.0F;
+    /** An item to hold flies this long for every block a real palm is away, at most so long in all. */
+    private static final float GLIDE_PER_BLOCK = 4.0F;
+    private static final float GLIDE_MOST = 12.0F;
 
     final int actorId;
     final boolean local;
@@ -91,6 +98,21 @@ final class FeedGesture {
     /** And what its model showed before, shown until the handing; null leaves Cobblemon's own (players around). */
     ItemStack before;
 
+    /** Standing VR: the player's own tracked hand gives, and what is seen is at the item in it, not where a drawn hand would be. */
+    boolean real;
+    /** Begun by holding the item to the Pokemon, with no key: a use key pressed meanwhile means this giving. */
+    boolean offered;
+    /** The item in the real hand, as of the last tick or frame it was seen in it. */
+    VrItem item;
+    /** Where a real hand pressed a stone or TM: the place on the Pokemon from its feet, which way it faces, the item there. */
+    PetSkin pressedAt;
+    VrItem pressedAs;
+    /** Which way the Pokemon looked as a real hand came to it: it keeps still while it is given something there. */
+    float headYaw = Float.NaN;
+    float headPitch;
+    private final FeedClock clock = new FeedClock();
+    private float glideTicks = GLIDE_TICKS;
+
     FeedGesture(int actorId, boolean local, int targetId, InteractionHand hand, ItemStack stack, boolean toss, float start) {
         this(actorId, local, targetId, hand, stack, FeedItems.gesture(stack), toss, start);
     }
@@ -109,6 +131,64 @@ final class FeedGesture {
         this.envelopeTicks = this.toss ? WIND_TICKS : REACH_TICKS;
     }
 
+    /** The player's own hand gives: it is out already. */
+    void byRealHand(boolean held) {
+        real = true;
+        offered = held;
+        envelopeTicks = REAL_REACH_TICKS;
+    }
+
+    /** This giving's time: every time in here, and every {@code now} asked with, is one of it. */
+    float time(float now) {
+        return clock.at(now);
+    }
+
+    FeedClock clock() {
+        return clock;
+    }
+
+    /**
+     * Whether the item has to be at its place on the Pokemon now for the giving to go on: from the server's word to the last
+     * bite, puff or sip. A stone is taken in where it was pressed and an item to hold flies, wherever the hand goes.
+     */
+    boolean needsHand(float now) {
+        if (kind.pressed() || kind == FeedItems.Gesture.HOLD || isWithdrawing()) {
+            return false;
+        }
+        for (Serving serving : servings) {
+            if (serving.isConfirmed() && (!serving.isScheduled()
+                    || now < lastBite(serving) + (kind.eaten() ? CHOMP_AT : 0.0F))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The hand did not come back with what is left of the servings the server gave: the Pokemon has had them. */
+    void finish(float now) {
+        for (Serving serving : servings) {
+            if (!serving.isConfirmed() || serving.isScheduled() && now >= itemGoneAt(serving)) {
+                continue;
+            }
+            if (!serving.isScheduled()) {
+                serving.firstBite = now;
+            }
+            serving.shownAt = Math.min(serving.shownAt, now);
+            serving.firstBite = now - (itemGoneAt(serving) - serving.firstBite) - 1.0F;
+            serving.sounds.forEach(Runnable::run);
+            serving.sounds.clear();
+        }
+    }
+
+    /** An item to hold flies from a real palm this far away (blocks). */
+    void flyFrom(double distance) {
+        glideTicks = Mth.clamp(GLIDE_TICKS + GLIDE_PER_BLOCK * (float) distance, GLIDE_TICKS, GLIDE_MOST);
+    }
+
+    float glideTicks() {
+        return glideTicks;
+    }
+
     /** One item given: clicked at {@code clicked}, used once confirmed. */
     static final class Serving {
         final float clicked;
@@ -119,7 +199,7 @@ final class FeedGesture {
         float firstBite = Float.NaN;
         /** Another serving was already clicked when this one came due: it goes quicker, the queue keeps pace. */
         boolean quick;
-        /** A stone or TM that follows a quick one: the hand is still pressed on, so it touches as it comes. */
+        /** A stone or TM that follows a quick one, or in a real hand: the hand is on it already, so it touches as it comes. */
         boolean chained;
         /** Tossed: how long it flies, and where it left the hand in the world. */
         float flight;
@@ -165,6 +245,12 @@ final class FeedGesture {
 
     private static float pressIn(Serving serving) {
         return serving.chained ? 0.0F : PRESS_IN_TICKS;
+    }
+
+    /** A stone or TM pressed on by a real hand is in the Pokemon and no longer in the hand. */
+    boolean isSinking(float now) {
+        Serving serving = pressedAt == null ? null : inHand(now);
+        return serving != null && serving.isScheduled() && now >= touchAt(serving);
     }
 
     /** The glow of the touch at {@code now}: 0 to 1 through it, -1 when none glows. */
@@ -213,7 +299,7 @@ final class FeedGesture {
         if (!serving.isScheduled() || now < itemGoneAt(serving)) {
             return -1.0F;
         }
-        return (now - itemGoneAt(serving)) / GLIDE_TICKS;
+        return (now - itemGoneAt(serving)) / glideTicks;
     }
 
     /** When the server's sound is heard: as the teeth close, at the first puff, sip or shake. */

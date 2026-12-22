@@ -24,9 +24,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import com.pockyl.diegesis.api.client.HandFeel;
+
 import com.pockyl.handson_cobblemon.HandsOnConfig;
 import com.pockyl.handson_cobblemon.client.HeldPokedex;
 import com.pockyl.handson_cobblemon.net.ModNetwork;
+import com.pockyl.handson_cobblemon.touch.PetSkin;
 
 import java.util.HashMap;
 import java.util.Iterator;
@@ -49,13 +52,19 @@ public final class Feeding {
     /** The eating sound is the Pokemon's own: heard within this of its feet, beyond its width. */
     private static final double SOUND_NEAR = 1.0;
     /** A PP berry is eaten after Cobblemon's move screen: its sound starts the hand when that screen closed this recently. */
-    private static final int AFTER_MOVE_SCREEN = 40;
+    static final int AFTER_MOVE_SCREEN = 40;
     /** Further back than {@link #AFTER_MOVE_SCREEN} from any tick, without overflowing when subtracted. */
     private static final int NEVER = -1000;
     /** Crumbs at a bite, mist at a puff of spray, sparkles after the last puff. */
     private static final int CRUMBS = 6;
     private static final int MIST = 4;
+    /** Mist from a real hand has its full speed this far from the Pokemon (blocks); nearer it is slower and spreads. */
+    private static final double MIST_FLIES = 0.6;
+    private static final double MIST_SPREADS = 0.09;
     private static final int SPARKLES = 4;
+    /** A real hand feels the swallows of a drink, this many so far apart (ticks). */
+    private static final int SIPS = 3;
+    private static final float SIP_TICKS = 4.0F;
     /** How fast the head turns to the hand (degrees a tick), and how far it looks down to it. */
     private static final float HEAD_TURN = 18.0F;
     private static final float LOOK_DOWN = 50.0F;
@@ -118,7 +127,7 @@ public final class Feeding {
         if (!FeedItems.givenAtClick(stack) || FeedItems.playerEatsIt(player, stack) || !mayFeed()) {
             return;
         }
-        PokemonEntity pokemon = lookedAt(player);
+        PokemonEntity pokemon = VrGive.giving() != null ? VrGive.giving() : lookedAt(player);
         if (pokemon != null && canEat(pokemon, player)) {
             give(player, pokemon, hand, stack);
         }
@@ -175,6 +184,18 @@ public final class Feeding {
         gesture.returned = before;
         gesture.servings.add(new FeedGesture.Serving(now, now));
         GESTURES.put(player.getId(), gesture);
+        byRealHand(gesture, pokemon);
+    }
+
+    /** In standing VR the player's own hand gives when the item in it is there; else the giving is shown as for a key. */
+    private static void byRealHand(FeedGesture gesture, PokemonEntity pokemon) {
+        gesture.real = VrGive.isHeldTo(gesture.hand, pokemon, gesture.kind);
+        VrGive.began(gesture, pokemon);
+    }
+
+    /** Ticks since Cobblemon's move screen was open, or since {@code asked} when that was later. */
+    static float sinceMoveScreen(float asked) {
+        return ticks - Math.max(moveScreenAt, asked);
     }
 
     /**
@@ -233,7 +254,7 @@ public final class Feeding {
             // Shown refused already (a sound later than the wait): it plays as it comes.
             return false;
         }
-        float now = now(0.0F);
+        float now = feeding.time(now(0.0F));
         FeedGesture.Serving latest = null;
         for (FeedGesture.Serving serving : feeding.servings) {
             if (!serving.isConfirmed()) {
@@ -262,18 +283,20 @@ public final class Feeding {
                 // The hand is busy with another feeding: Cobblemon still gives this one, unseen.
                 return;
             }
-            gesture.servings.add(new FeedGesture.Serving(now, Float.POSITIVE_INFINITY));
+            float at = gesture.time(now);
+            gesture.servings.add(new FeedGesture.Serving(at, Float.POSITIVE_INFINITY));
             if (gesture.isWithdrawing()) {
-                gesture.comeBack(now);
+                gesture.comeBack(at);
             }
             return;
         }
         FeedSpot.Spot spot = FeedSpot.of(pokemon, player, 1.0F);
         FeedItems.Gesture kind = FeedItems.gesture(stack);
-        boolean toss = kind != null && kind.eaten() && !FeedSpot.inReach(player, spot.palm());
+        boolean toss = kind != null && kind.eaten() && !FeedSpot.inReach(player, spot.palm()) && !VrGive.isHeldTo(hand, pokemon, kind);
         gesture = new FeedGesture(player.getId(), true, pokemon.getId(), hand, stack, toss, now);
         gesture.servings.add(new FeedGesture.Serving(now, now));
         GESTURES.put(player.getId(), gesture);
+        byRealHand(gesture, pokemon);
     }
 
     /** Another player fed their Pokemon (the server passed it on): their arm and the Pokemon's bites are drawn here too. */
@@ -315,16 +338,17 @@ public final class Feeding {
         ticks++;
         if (minecraft.level == null || minecraft.player == null) {
             GESTURES.clear();
+            VrGive.forget();
             moveScreenAt = NEVER;
             return;
         }
         if (minecraft.screen instanceof MoveSelectGUI) {
             moveScreenAt = ticks;
         }
+        VrGive.tick(minecraft, minecraft.player, now(0.0F));
         if (GESTURES.isEmpty()) {
             return;
         }
-        float now = now(0.0F);
         Iterator<FeedGesture> it = GESTURES.values().iterator();
         while (it.hasNext()) {
             FeedGesture gesture = it.next();
@@ -340,7 +364,14 @@ public final class Feeding {
                 it.remove();
                 continue;
             }
+            if (gesture.real && !VrGive.goesOn(gesture, now(0.0F))) {
+                continue;
+            }
+            float now = gesture.time(now(0.0F));
             step(gesture, pokemon, player, now);
+            if (gesture.real) {
+                VrGive.waitForHand(gesture, now(0.0F));
+            }
             if (gesture.isOver(now)) {
                 it.remove();
             }
@@ -363,8 +394,11 @@ public final class Feeding {
                 if (now >= earliest) {
                     serving.firstBite = now;
                     serving.quick = !feeding.toss && i + 1 < feeding.servings.size();
+                    if (feeding.real && feeding.kind == FeedItems.Gesture.HOLD && feeding.item != null) {
+                        feeding.flyFrom(feeding.item.at().distanceTo(FeedSpot.of(pokemon, player, 1.0F).place()));
+                    }
                     if (feeding.kind.pressed()) {
-                        serving.chained = previous != null && previous.quick;
+                        serving.chained = feeding.real || previous != null && previous.quick;
                         if (!serving.chained) {
                             feeding.pressHand(now, true);
                         }
@@ -381,6 +415,7 @@ public final class Feeding {
                 // The server never gave it (the Pokemon cannot take it now): it turns away, the item stays in the hand and
                 // goes back with it; the ones clicked after it are dropped.
                 feeding.refusedAt = now;
+                VrGive.feel(feeding, HandFeel.CLICK);
                 feeding.servings.subList(i + 1, feeding.servings.size()).clear();
                 break;
             }
@@ -395,6 +430,9 @@ public final class Feeding {
             if (crossed(now, feeding.soundAt(serving))) {
                 serving.sounds.forEach(Runnable::run);
                 serving.sounds.clear();
+                if (feeding.kind.pressed()) {
+                    VrGive.feel(feeding, HandFeel.POP);
+                }
             }
             if (feeding.kind.pressed() && i == feeding.servings.size() - 1 && crossed(now, feeding.itemGoneAt(serving))) {
                 feeding.pressHand(now, false);
@@ -411,7 +449,7 @@ public final class Feeding {
                 FeedGesture.Serving last = feeding.servings.get(feeding.servings.size() - 1);
                 float done = feeding.toss ? last.firstBite + FeedGesture.FOLLOW_TICKS
                         : feeding.itemGoneAt(last) + FeedGesture.LINGER_TICKS
-                        + (feeding.kind == FeedItems.Gesture.HOLD ? FeedGesture.GLIDE_TICKS : 0.0F);
+                        + (feeding.kind == FeedItems.Gesture.HOLD ? feeding.glideTicks() : 0.0F);
                 if (now >= done) {
                     feeding.withdraw(now);
                 }
@@ -454,11 +492,14 @@ public final class Feeding {
                         crumbs(level, random, feeding, spot.mouth().add(spot.toward().scale(spot.head() * 0.3)), spot, CRUMBS);
                     }
                 } else {
+                    Vec3 treat = feeding.real && feeding.item != null ? feeding.item.at() : spot.palm();
                     if (crossed(now, serving.firstBite + FeedGesture.CHOMP_AT)) {
-                        crumbs(level, random, feeding, spot.palm(), spot, CRUMBS);
+                        crumbs(level, random, feeding, treat, spot, CRUMBS);
+                        VrGive.feel(feeding, HandFeel.TICK);
                     }
                     if (!serving.quick && crossed(now, feeding.lastBite(serving) + FeedGesture.CHOMP_AT)) {
-                        crumbs(level, random, feeding, spot.palm(), spot, CRUMBS - 2);
+                        crumbs(level, random, feeding, treat, spot, CRUMBS - 2);
+                        VrGive.feel(feeding, HandFeel.TICK);
                     }
                 }
             }
@@ -466,7 +507,15 @@ public final class Feeding {
                 float[] puffs = feeding.puffs(serving);
                 for (float puff : puffs) {
                     if (crossed(now, puff)) {
-                        mist(level, random, spot, side);
+                        if (feeding.real && feeding.item != null) {
+                            // From close by it would fly through the Pokemon: it spreads over its side instead.
+                            double off = Math.max(PetSkin.near(pokemon, feeding.item.end(), 1.0F).over(), 0.0);
+                            mist(level, random, spot, feeding.item.end(), Math.min(off / MIST_FLIES, 1.0), MIST_SPREADS);
+                        } else {
+                            mist(level, random, spot, spot.hold(FeedItems.Gesture.SPRAY, side)
+                                    .add(FeedSpot.top(FeedItems.Gesture.SPRAY, spot, side, 0.0F, 0.0F).scale(0.25)), 1.0, 0.04);
+                        }
+                        VrGive.feel(feeding, HandFeel.TICK);
                     }
                 }
                 if (crossed(now, puffs[puffs.length - 1] + 3.0F)) {
@@ -479,8 +528,11 @@ public final class Feeding {
             }
             case SPRINKLE -> {
                 if (now >= serving.firstBite && now <= feeding.lastBite(serving)) {
-                    Vec3 from = spot.hold(FeedItems.Gesture.SPRINKLE, side)
+                    Vec3 from = feeding.real && feeding.item != null ? feeding.item.end() : spot.hold(FeedItems.Gesture.SPRINKLE, side)
                             .add(FeedSpot.top(FeedItems.Gesture.SPRINKLE, spot, side, 1.0F, now).scale(0.15));
+                    if (crossed(now, serving.firstBite)) {
+                        VrGive.feel(feeding, HandFeel.TICK);
+                    }
                     ItemParticleOption grain = new ItemParticleOption(ParticleTypes.ITEM, feeding.stack);
                     for (int k = 0; k < 2; k++) {
                         level.addParticle(grain, from.x + (random.nextDouble() - 0.5) * 0.08, from.y,
@@ -489,8 +541,23 @@ public final class Feeding {
                     }
                 }
             }
-            case DRINK, PRESS, TEACH, HOLD -> {
-                // A stone's or TM's glow is drawn with the Pokemon (FeedPokemon); an item to hold only changes hands.
+            case DRINK -> {
+                for (int sip = 0; sip < (serving.quick ? 1 : SIPS); sip++) {
+                    if (crossed(now, feeding.soundAt(serving) + sip * SIP_TICKS)) {
+                        VrGive.feel(feeding, HandFeel.TICK);
+                    }
+                }
+            }
+            case HOLD -> {
+                if (crossed(now, feeding.itemGoneAt(serving))) {
+                    VrGive.feel(feeding, HandFeel.TICK);
+                }
+                if (!feeding.returned.isEmpty() && crossed(now, feeding.itemGoneAt(serving) + feeding.glideTicks())) {
+                    VrGive.feel(feeding, HandFeel.POP);
+                }
+            }
+            case PRESS, TEACH -> {
+                // Its glow is drawn with the Pokemon (FeedPokemon).
             }
         }
     }
@@ -506,16 +573,14 @@ public final class Feeding {
         }
     }
 
-    /** A puff of mist from the spray's head towards the Pokemon's body. */
-    private static void mist(ClientLevel level, RandomSource random, FeedSpot.Spot spot, float side) {
-        Vec3 nozzle = spot.hold(FeedItems.Gesture.SPRAY, side).add(FeedSpot.top(FeedItems.Gesture.SPRAY, spot, side, 0.0F, 0.0F)
-                .scale(0.25));
+    /** A puff of mist from the spray's head towards the Pokemon's body: {@code push} of its full speed, so wide. */
+    private static void mist(ClientLevel level, RandomSource random, FeedSpot.Spot spot, Vec3 nozzle, double push, double wide) {
         Vec3 way = spot.body().subtract(nozzle).normalize();
         for (int k = 0; k < MIST; k++) {
-            double speed = 0.14 + random.nextDouble() * 0.06;
+            double speed = (0.14 + random.nextDouble() * 0.06) * push;
             level.addParticle(ParticleTypes.WHITE_SMOKE, nozzle.x, nozzle.y, nozzle.z,
-                    way.x * speed + (random.nextDouble() - 0.5) * 0.04, way.y * speed + (random.nextDouble() - 0.5) * 0.04,
-                    way.z * speed + (random.nextDouble() - 0.5) * 0.04);
+                    way.x * speed + (random.nextDouble() - 0.5) * wide, way.y * speed + (random.nextDouble() - 0.5) * wide,
+                    way.z * speed + (random.nextDouble() - 0.5) * wide);
         }
     }
 
@@ -547,6 +612,10 @@ public final class Feeding {
         if (feeding.contact(now) <= 0.0F || walking(pokemon) || pokemon.isEvolving()) {
             return;
         }
+        if (feeding.real && feeding.kind != FeedItems.Gesture.HOLD) {
+            keepStill(pokemon, feeding, now);
+            return;
+        }
         Vec3 from = pokemon.position();
         Vec3 to = player.getEyePosition();
         if (from.distanceToSqr(to.x, from.y, to.z) < 1.0E-4) {
@@ -562,6 +631,20 @@ public final class Feeding {
         pokemon.setXRot(Mth.approach(pokemon.getXRot(), Mth.clamp(pitch, -LOOK_DOWN, LOOK_DOWN), HEAD_TURN));
     }
 
+    /**
+     * A real hand is at its mouth or side: it does not turn to the player, which would take the mouth from the treat, but holds its
+     * head as it was, and turns away from what it does not want.
+     */
+    private static void keepStill(PokemonEntity pokemon, FeedGesture feeding, float now) {
+        if (Float.isNaN(feeding.headYaw)) {
+            feeding.headYaw = pokemon.getYHeadRot();
+            feeding.headPitch = pokemon.getXRot();
+        }
+        float yaw = feeding.headYaw + (feeding.refusal(now) > 0.0F ? 55.0F : 0.0F);
+        pokemon.setYHeadRot(Mth.approachDegrees(pokemon.getYHeadRot(), yaw, HEAD_TURN));
+        pokemon.setXRot(Mth.approach(pokemon.getXRot(), feeding.headPitch, HEAD_TURN));
+    }
+
     private static boolean walking(PokemonEntity pokemon) {
         double dx = pokemon.getX() - pokemon.xo;
         double dz = pokemon.getZ() - pokemon.zo;
@@ -569,7 +652,7 @@ public final class Feeding {
     }
 
     /** No feeding in a battle (Cobblemon's bag takes the item there) or with the Pokedex up. */
-    private static boolean mayFeed() {
+    static boolean mayFeed() {
         return HandsOnConfig.on(HandsOnConfig.FEEDING) && CobblemonClient.INSTANCE.getBattle() == null && !HeldPokedex.isShown();
     }
 
@@ -586,9 +669,7 @@ public final class Feeding {
     }
 
     static boolean canEat(PokemonEntity pokemon, Player player) {
-        return player.getUUID().equals(pokemon.getOwnerUUID()) && pokemon.isAlive() && !pokemon.isInvisible()
-                && !pokemon.isBattling() && !pokemon.isBattleClone() && pokemon.getBeamMode() == 0 && !pokemon.isEvolving()
-                && !pokemon.isVehicle() && !pokemon.isPassenger();
+        return FeedReach.mayTake(pokemon, player);
     }
 
     /** The entity Cobblemon's server gives the item to: the nearest one looked at within reach of the player. */

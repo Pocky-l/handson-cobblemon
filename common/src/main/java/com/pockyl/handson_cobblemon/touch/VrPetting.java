@@ -21,6 +21,7 @@ import com.pockyl.diegesis.api.client.WorldHead;
 import com.pockyl.handson_cobblemon.HandsOnCobblemon;
 import com.pockyl.handson_cobblemon.HandsOnConfig;
 import com.pockyl.handson_cobblemon.client.vr.VrPokedex;
+import com.pockyl.handson_cobblemon.held.VrGive;
 
 /**
  * Petting with the player's own tracked hands (standing VR): an empty palm laid on a Pokemon's head strokes it, no button
@@ -126,6 +127,11 @@ public final class VrPetting {
         return USE.stillsSwing(hand);
     }
 
+    /** Whether the player with tracked hands stands or barely moves, as of the last tick: a hand carried past does nothing. */
+    public static boolean isCalm() {
+        return active && calm;
+    }
+
     static VrStroke stroke(InteractionHand hand) {
         return SIDES[hand.ordinal()].stroke;
     }
@@ -190,7 +196,7 @@ public final class VrPetting {
 
     /** The hand when it may pet or call: tracked, with nothing in it and no grip on anything. */
     private static WorldHand free(LocalPlayer player, InteractionHand hand) {
-        if (!allowed || !player.getItemInHand(hand).isEmpty() || VrPokedex.isAt(hand)) {
+        if (!allowed || !player.getItemInHand(hand).isEmpty() || VrPokedex.isAt(hand) || VrGive.isAt(hand)) {
             return null;
         }
         return WorldHands.hand(hand).filter(at -> !at.closed()).orElse(null);
@@ -230,7 +236,8 @@ public final class VrPetting {
         return nearest == null || blocked(player, head.position(), palm) ? null : nearest;
     }
 
-    private static boolean blocked(LocalPlayer player, Vec3 from, Vec3 to) {
+    /** Whether a wall is between the two. */
+    public static boolean blocked(LocalPlayer player, Vec3 from, Vec3 to) {
         return player.level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getType()
                 != HitResult.Type.MISS;
     }

@@ -7,6 +7,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.pockyl.handson_cobblemon.client.ConfigScreen;
 import com.pockyl.handson_cobblemon.client.vr.VrPokedex;
+import com.pockyl.handson_cobblemon.held.VrGive;
 import com.pockyl.handson_cobblemon.net.ModNetwork;
 import com.pockyl.handson_cobblemon.net.ModNetworkClient;
 import com.pockyl.handson_cobblemon.touch.VrPetting;
@@ -26,5 +27,6 @@ final class NeoForgeClient {
         ModNetworkClient.init();
         VrPetting.register();
         VrPokedex.register();
+        VrGive.register();
     }
 }

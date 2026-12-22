@@ -41,7 +41,7 @@ public final class FeedPose {
             return;
         }
         float partialTick = Mth.clamp(ageInTicks - player.tickCount, 0.0F, 1.0F);
-        float now = Feeding.now(partialTick);
+        float now = gesture.time(Feeding.now(partialTick));
         float e = gesture.contact(now);
         if (e <= 0.0F) {
             return;

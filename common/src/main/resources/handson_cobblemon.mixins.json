@@ -4,6 +4,7 @@
   "package": "com.pockyl.handson_cobblemon.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "held.FeedReachMixin",
     "station.BlockEntityVesselsMixin",
     "station.CampfireTickMixin",
     "station.CampfireVesselsMixin",

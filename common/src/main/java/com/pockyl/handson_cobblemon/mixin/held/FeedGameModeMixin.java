@@ -1,5 +1,6 @@
 package com.pockyl.handson_cobblemon.mixin.held;
 
+import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -11,6 +12,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.pockyl.handson_cobblemon.held.Feeding;
+import com.pockyl.handson_cobblemon.held.VrGive;
 
 /**
  * The item use, or the click on an entity, has gone to the server as the game sends it; a treat used on one's own Pokemon
@@ -18,6 +20,14 @@ import com.pockyl.handson_cobblemon.held.Feeding;
  */
 @Mixin(MultiPlayerGameMode.class)
 abstract class FeedGameModeMixin {
+    /** In VR: a use key pressed while the hand gives by itself means the same giving, not another. */
+    @Inject(method = {"useItem", "interact", "interactAt"}, at = @At("HEAD"), cancellable = true, require = 0)
+    private void handson_cobblemon$givenByHand(CallbackInfoReturnable<InteractionResult> cir, @Local(argsOnly = true) InteractionHand hand) {
+        if (VrGive.takesUse(hand)) {
+            cir.setReturnValue(InteractionResult.CONSUME);
+        }
+    }
+
     @Inject(method = "useItem", at = @At("RETURN"), require = 0)
     private void handson_cobblemon$feed(Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> cir) {
         Feeding.afterUseItem(player, hand, cir.getReturnValue());

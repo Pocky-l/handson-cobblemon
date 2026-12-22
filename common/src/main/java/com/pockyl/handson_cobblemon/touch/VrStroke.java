@@ -25,9 +25,9 @@ public final class VrStroke {
     /** A palm that slipped off still pets this long (ticks). */
     static final float GRACE = 7.0F;
     /** Faster than this (blocks a tick; 0.9 a second) a hand on the fur does not begin to pet: it passes by. */
-    static final double BEGINS_BELOW = 0.045;
+    public static final double BEGINS_BELOW = 0.045;
     /** Faster than this (blocks a tick; 2 a second) a hand coming to the head means a blow, not a touch. */
-    static final double COMES_BELOW = 0.1;
+    public static final double COMES_BELOW = 0.1;
     /** The palm strokes from this speed on (blocks a tick), and lies still again below the second. */
     static final double STROKES_FROM = 0.009;
     static final double RESTS_BELOW = 0.005;
