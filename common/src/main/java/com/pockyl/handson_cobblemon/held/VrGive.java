@@ -211,13 +211,19 @@ public final class VrGive {
         WorldHead head = WorldHands.head().orElse(null);
         for (InteractionHand hand : InteractionHand.values()) {
             Side side = SIDES[hand.ordinal()];
-            if (side.keyTaken && !gives(hand) && !minecraft.options.keyUse.isDown()) {
+            if (side.keyTaken && !minecraft.options.keyUse.isDown()) {
                 side.keyTaken = false;
             }
             if (side.askedFor >= 0 && Feeding.sinceMoveScreen(side.askedAt) > Feeding.AFTER_MOVE_SCREEN) {
                 side.askedFor = -1;
             }
-            offer(player, hand, side, head, now);
+            // The key, not the player's pose: who only bends down to a small Pokemon sneaks in VR too.
+            boolean asksWheel = minecraft.options.keyShift.isDown();
+            if (side.target != null && (asksWheel || minecraft.screen != null)) {
+                // Cobblemon's wheel is asked for or open: the hand is there for that, and gives only after it has been away.
+                side.offer.spend();
+            }
+            offer(player, hand, side, head, !asksWheel, now);
             if (side.offer.isTouch()) {
                 WorldHands.feel(hand, HandFeel.SOFT, FELT_TOUCH);
             }
@@ -228,7 +234,7 @@ public final class VrGive {
     }
 
     /** Feeds the hand's recogniser: how far what it holds is from its place on the Pokemon it is at. */
-    private static void offer(LocalPlayer player, InteractionHand hand, Side side, WorldHead head, float now) {
+    private static void offer(LocalPlayer player, InteractionHand hand, Side side, WorldHead head, boolean mayGive, float now) {
         WorldHand at = WorldHands.hand(hand).filter(free -> !free.closed()).orElse(null);
         FeedGesture gesture = gesture(hand);
         ItemStack held = player.getItemInHand(hand);
@@ -258,7 +264,7 @@ public final class VrGive {
             side.offer.feed(null, false, now);
             return;
         }
-        boolean may = gesture == null && allowed && Feeding.local() == null && !VrPokedex.isAt(hand) && !VrPalm.isAt(hand)
+        boolean may = mayGive && gesture == null && allowed && Feeding.local() == null && !VrPokedex.isAt(hand) && !VrPalm.isAt(hand)
                 && VrPetting.isCalm()
                 && FeedItems.isGivenByHand(held, hand) && isLookedAt(head, item.at())
                 && !VrPetting.blocked(player, head.position(), at.position());
