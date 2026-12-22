@@ -32,22 +32,29 @@ public final class PotScoop {
 
     /**
      * One serving ({@code all}: every one there are vessels for) out of the pot whose menu the player has open. {@code dipped}: the
-     * vessel a tracked hand dipped (VR), which alone pays for its serving; empty for the one the pot finds.
+     * vessel a tracked hand dipped (VR), which alone pays for its serving; empty for the one the pot finds. {@code byHand}: a
+     * tracked hand scoops, which has no cursor.
      */
-    public record Payload(boolean all, Optional<ResourceLocation> dipped) implements CustomPacketPayload {
+    public record Payload(boolean all, boolean byHand, Optional<ResourceLocation> dipped) implements CustomPacketPayload {
         public static final Type<Payload> TYPE = new Type<>(HandsOnCobblemon.id("station_pot_scoop"));
         public static final StreamCodec<FriendlyByteBuf, Payload> CODEC = StreamCodec.composite(
                 ByteBufCodecs.BOOL, Payload::all,
+                ByteBufCodecs.BOOL, Payload::byHand,
                 ByteBufCodecs.optional(ResourceLocation.STREAM_CODEC), Payload::dipped,
                 Payload::new);
 
         public Payload(boolean all) {
-            this(all, Optional.empty());
+            this(all, false, Optional.empty());
+        }
+
+        /** One serving taken by a tracked hand, of a dish that owes no vessel. */
+        public static Payload paid() {
+            return new Payload(false, true, Optional.empty());
         }
 
         /** One serving into the dipped vessel. */
         public static Payload into(Item vessel) {
-            return new Payload(false, Optional.of(BuiltInRegistries.ITEM.getKey(vessel)));
+            return new Payload(false, true, Optional.of(BuiltInRegistries.ITEM.getKey(vessel)));
         }
 
         @Override
@@ -72,7 +79,7 @@ public final class PotScoop {
                 break;
             }
             served++;
-            give(menu, player, serving);
+            give(menu, player, serving, payload.byHand());
             if (!payload.all()) {
                 break;
             }
@@ -92,7 +99,10 @@ public final class PotScoop {
                 || !PotVessels.vesselsOf(player.level(), slot.getItem()).contains(vessel)) {
             return;
         }
-        int from = PotVessels.vesselSlot(player, ItemStack.EMPTY, List.of(vessel));
+        int from = plainSlot(inventory, vessel);
+        if (from == PotVessels.NONE) {
+            from = PotVessels.vesselSlot(player, ItemStack.EMPTY, List.of(vessel));
+        }
         if (from == PotVessels.NONE) {
             return;
         }
@@ -116,18 +126,34 @@ public final class PotScoop {
             }
         }
         if (!serving.isEmpty()) {
-            give(menu, player, serving);
+            give(menu, player, serving, true);
             menu.broadcastChanges();
         }
     }
 
-    private static void give(CookingPotMenu menu, ServerPlayer player, ItemStack serving) {
-        if (!player.getInventory().add(serving) && !serving.isEmpty()) {
-            if (menu.getCarried().isEmpty()) {
-                menu.setCarried(serving);
-            } else {
-                player.drop(serving, false);
+    /** A vessel with nothing of its own (no name, no colour) is spent before one that has; {@link PotVessels#NONE} without one. */
+    private static int plainSlot(Inventory inventory, Item vessel) {
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            ItemStack stack = inventory.getItem(i);
+            if (stack.is(vessel) && stack.getComponentsPatch().isEmpty()) {
+                return i;
             }
+        }
+        return PotVessels.NONE;
+    }
+
+    /** Into the inventory; with no room onto the cursor, or to the feet of a player whose tracked hands could not take it from there. */
+    private static void give(CookingPotMenu menu, ServerPlayer player, ItemStack serving, boolean byHand) {
+        Inventory inventory = player.getInventory();
+        // Asked first: with no room, a creative player's inventory says it took the stack and destroys it.
+        if ((inventory.getSlotWithRemainingSpace(serving) >= 0 || inventory.getFreeSlot() >= 0) && inventory.add(serving)
+                && serving.isEmpty()) {
+            return;
+        }
+        if (!byHand && menu.getCarried().isEmpty()) {
+            menu.setCarried(serving);
+        } else {
+            player.drop(serving, false);
         }
     }
 }

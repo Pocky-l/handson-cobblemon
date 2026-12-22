@@ -13,6 +13,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -625,7 +626,7 @@ public final class StationGameTests {
         });
     }
 
-    /** A dish that came paid costs no second vessel by a dip; with no room left its serving is on the cursor, not lost. */
+    /** A dish that came paid costs no second vessel by a dip; with no room left its serving lies at the cook's feet, in creative too. */
     @GameTest(template = "empty", timeoutTicks = 300)
     public static void aDipIntoAPaidDishCostsNothing(GameTestHelper helper) {
         BlockPos at = new BlockPos(1, 1, 1);
@@ -647,10 +648,23 @@ public final class StationGameTests {
         }
         inventory.setItem(3, new ItemStack(Items.GLASS_BOTTLE, 2));
         PotScoop.onScoop(PotScoop.Payload.into(Items.GLASS_BOTTLE), player);
-        helper.assertTrue(menu.getCarried().is(antidote) && inventory.countItem(Items.GLASS_BOTTLE) == 2 && campfire.getItem(0).isEmpty(),
+        helper.assertTrue(menu.getCarried().isEmpty() && inventory.countItem(Items.GLASS_BOTTLE) == 2 && campfire.getItem(0).isEmpty(),
                 "with no room the cook has " + menu.getCarried() + " and " + inventory.countItem(Items.GLASS_BOTTLE) + " bottles");
+        helper.assertTrue(lying(player, antidote) == 1, "at the feet lie " + lying(player, antidote));
+        player.setGameMode(GameType.CREATIVE);
+        campfire.setItem(CampfireBlockEntity.RESULT_SLOT, new ItemStack(antidote, 2));
+        PotScoop.onScoop(PotScoop.Payload.paid(), player);
+        helper.assertTrue(lying(player, antidote) == 2 && menu.getCarried().isEmpty(), "in creative at the feet lie " + lying(player, antidote));
+        PotScoop.onScoop(new PotScoop.Payload(false), player);
+        helper.assertTrue(menu.getCarried().is(antidote) && campfire.getItem(0).isEmpty(), "by the mouse it is on the cursor, " + menu.getCarried());
+        player.level().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(3.0)).forEach(ItemEntity::discard);
         leave(player, menu);
         helper.succeed();
+    }
+
+    private static int lying(Player player, Item item) {
+        return player.level().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(3.0)).stream()
+                .filter(lying -> lying.getItem().is(item)).mapToInt(lying -> lying.getItem().getCount()).sum();
     }
 
     /** The tea is served in the vessel that was dipped, whatever else the cook has selected. */

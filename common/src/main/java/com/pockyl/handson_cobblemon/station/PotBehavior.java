@@ -355,6 +355,8 @@ final class PotBehavior implements StationBehavior {
     private Vector3f lettingGoAt;
     /** A serving to ask for once the clicks around the dip are over; until its answer, and how much soup there was. */
     private PotScoop.Payload scoopNext;
+    /** The grid is still to be laid for its dish: the cursor was not empty when things were put in. */
+    private boolean relayNext;
     private float scoopWait;
     private int scoopFrom;
 
@@ -510,6 +512,7 @@ final class PotBehavior implements StationBehavior {
             holdingLid = false;
         }
         lidHand.drop();
+        relayNext = false;
         scoopNext = null;
         scoopWait = 0.0F;
     }
@@ -736,11 +739,31 @@ final class PotBehavior implements StationBehavior {
             return false;
         }
         List<PotClicks.Click> clicks = new ArrayList<>(plan.clicks());
-        clicks.addAll(relay(view, menu, plan.cells()));
+        // The grid is laid with an empty cursor only; what is still held of the stack goes back first (a hand's right after).
+        relayNext = !plan.carried().isEmpty();
+        if (!relayNext) {
+            clicks.addAll(relay(view, menu, plan.cells()));
+        }
         for (PotClicks.Click click : clicks) {
             access.click(click.menuSlot(), click.button(), ClickType.PICKUP);
         }
         return true;
+    }
+
+    /** Lays the grid for its dish once the cursor is empty, after a part of a stack was put in. */
+    private void relayFrame(StationView view, CookingPotMenu menu) {
+        if (!relayNext || menu == null || !menu.getCarried().isEmpty()) {
+            return;
+        }
+        relayNext = false;
+        ItemStack[] now = new ItemStack[PotClicks.CELLS];
+        for (int i = 0; i < now.length; i++) {
+            now[i] = menu.getSlot(i + 1).getItem().copy();
+        }
+        MenuAccess access = view.menu();
+        for (PotClicks.Click click : relay(view, menu, now)) {
+            access.click(click.menuSlot(), click.button(), ClickType.PICKUP);
+        }
     }
 
     /**
@@ -1129,7 +1152,7 @@ final class PotBehavior implements StationBehavior {
                 return true;
             }
             boolean paid = CampfirePots.owedVessels(CampfirePots.at(view.level(), view.pos())) < result.getCount();
-            scoopNext = paid ? new PotScoop.Payload(false) : PotScoop.Payload.into(vessel);
+            scoopNext = paid ? PotScoop.Payload.paid() : PotScoop.Payload.into(vessel);
             view.takeIntoHand(hand, result.copyWithCount(1));
         } else {
             view.takeIntoHand(hand, cells[last].copy());
@@ -1316,6 +1339,7 @@ final class PotBehavior implements StationBehavior {
         result = working ? menu.getSlot(CampfireBlockEntity.RESULT_SLOT).getItem() : CampfirePots.result(pot);
         boolean cooking = CampfirePots.cooking(view.level().getBlockState(view.pos()));
         boolean hot = brothWanted();
+        relayFrame(view, working ? menu : null);
         lidHandFrame(view, dt, menu);
         lidFrame(view, dt, menu, cooking, hot && broth > 0.5F);
         ladleFrame(view, dt, menu != null && working && !covered(view, menu));

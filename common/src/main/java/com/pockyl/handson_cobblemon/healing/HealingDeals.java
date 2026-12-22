@@ -69,12 +69,14 @@ public final class HealingDeals {
         if (!sync() || DEALS.isEmpty()) {
             return null;
         }
+        HealingDeal found = null;
         for (HealingDeal deal : DEALS.values()) {
-            if (deal.user.equals(user)) {
-                return deal;
+            // A second machine right after the first: the heal going on, not the balls still on their way back from the last.
+            if (deal.user.equals(user) && (found == null || deal.start > found.start)) {
+                found = deal;
             }
         }
-        return null;
+        return found;
     }
 
     /** A machine's block entity came from the server: a heal started or ended there. */

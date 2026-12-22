@@ -74,6 +74,8 @@ public final class VrGive {
         /** A use key pressed during a giving is still down: it means nothing until it is let go. */
         private boolean keyTaken;
         private int slot;
+        /** It was at Cobblemon's wheel or a screen, or gave: it has to be seen at no Pokemon before it gives to one it comes to. */
+        private boolean leavesFirst;
 
         private void forget() {
             offer.reset();
@@ -81,6 +83,7 @@ public final class VrGive {
             skin = null;
             askedFor = -1;
             keyTaken = false;
+            leavesFirst = false;
         }
     }
 
@@ -159,6 +162,7 @@ public final class VrGive {
         }
         Side side = SIDES[gesture.hand.ordinal()];
         side.offer.spend();
+        side.leavesFirst = true;
         if (gesture.real) {
             gesture.byRealHand(giving != null || side.askedFor == pokemon.getId());
             side.target = pokemon;
@@ -219,8 +223,9 @@ public final class VrGive {
             }
             // The key, not the player's pose: who only bends down to a small Pokemon sneaks in VR too.
             boolean asksWheel = minecraft.options.keyShift.isDown();
-            if (side.target != null && (asksWheel || minecraft.screen != null)) {
+            if (asksWheel || minecraft.screen != null) {
                 // Cobblemon's wheel is asked for or open: the hand is there for that, and gives only after it has been away.
+                side.leavesFirst = true;
                 side.offer.spend();
             }
             offer(player, hand, side, head, !asksWheel, now);
@@ -258,6 +263,11 @@ public final class VrGive {
             if (side.target != before) {
                 side.offer.reset();
                 side.leanedAt = now;
+            }
+            if (side.target == null) {
+                side.leavesFirst = false;
+            } else if (side.leavesFirst && side.target != before) {
+                side.offer.spend();
             }
         }
         if (side.target == null) {

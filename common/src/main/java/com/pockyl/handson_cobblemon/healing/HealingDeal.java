@@ -194,7 +194,8 @@ final class HealingDeal {
     /** A ball that landed and was not told of yet, each once, or -1: its sound plays then. */
     int newLanding(float now) {
         for (int i = 0; i < count(); i++) {
-            if (!heard[i] && released(i, now) && now >= land(i)) {
+            // One that the heal's end turned round in the air never lands.
+            if (!heard[i] && released(i, now) && now >= land(i) && !(land(i) > end)) {
                 heard[i] = true;
                 return i;
             }
