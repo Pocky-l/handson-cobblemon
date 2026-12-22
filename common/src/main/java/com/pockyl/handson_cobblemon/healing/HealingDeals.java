@@ -13,6 +13,7 @@ import net.minecraft.world.phys.Vec3;
 import com.pockyl.diegesis.api.client.WorldHands;
 
 import com.pockyl.handson_cobblemon.HandsOnConfig;
+import com.pockyl.handson_cobblemon.client.vr.SeenHands;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -122,6 +123,8 @@ public final class HealingDeals {
             }
             palm = new PalmDeal(places, now);
             hand = VrPalm.choose(HealingTray.center(pos));
+        } else if (!local) {
+            hand = VrPalm.chosenBy(player, HealingTray.center(pos));
         }
         // A tracked hand is bare at once: nothing dips there.
         DEALS.put(pos, new HealingDeal(pos, user, slots, balls, now, local && palm == null && !player.getMainHandItem().isEmpty(),

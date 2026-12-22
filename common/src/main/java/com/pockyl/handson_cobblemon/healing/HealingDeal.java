@@ -47,7 +47,7 @@ final class HealingDeal {
     final Vec3[] from;
     /** With tracked hands (VR) the real palm says when each ball leaves and comes back; null: the times below. */
     final PalmDeal palm;
-    /** The hand of the local player that has the balls. */
+    /** The hand that has the balls: the local player's, or a VR player's seen by others; else the main one. */
     final InteractionHand hand;
     /** Round which side of that hand each ball goes, across it in the world, one long; fixed as it sets out. */
     final Vec3[] side;

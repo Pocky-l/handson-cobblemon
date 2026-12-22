@@ -6,6 +6,7 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
@@ -19,6 +20,8 @@ import com.pockyl.diegesis.api.client.WorldHead;
 import com.pockyl.diegesis.api.client.WorldHands;
 
 import com.pockyl.handson_cobblemon.HandsOnCobblemon;
+import com.pockyl.handson_cobblemon.client.vr.SeenHand;
+import com.pockyl.handson_cobblemon.client.vr.SeenHands;
 import com.pockyl.handson_cobblemon.client.vr.VrPokedex;
 
 /**
@@ -151,6 +154,14 @@ public final class VrPalm {
             return InteractionHand.MAIN_HAND;
         }
         return distance(InteractionHand.OFF_HAND, tray) + NEARER < distance(InteractionHand.MAIN_HAND, tray)
+                ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+    }
+
+    /** The same for another player's hands, which nobody tells: the main hand unless the other one is seen clearly nearer. */
+    static InteractionHand chosenBy(Player player, Vec3 tray) {
+        SeenHand main = SeenHands.hand(player, InteractionHand.MAIN_HAND, 1.0F).orElse(null);
+        SeenHand off = SeenHands.hand(player, InteractionHand.OFF_HAND, 1.0F).orElse(null);
+        return main != null && off != null && off.position().distanceTo(tray) + NEARER < main.position().distanceTo(tray)
                 ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
     }
 

@@ -13,6 +13,8 @@ import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
+import com.pockyl.handson_cobblemon.client.vr.SeenHands;
+
 /**
  * Another player holding the Pokedex up, seen from outside: the hand with the Pokedex brings it up before the chest, the
  * other hand comes to it, both arms forward and a little in, holding the opened device by its sides, its displays tipped
@@ -62,6 +64,10 @@ public final class OthersPose {
             return;
         }
         seen.posed = false;
+        if (SeenHands.areTracked(player)) {
+            // The VR mod has the arms at the real hands, and the device is drawn at the one that holds it.
+            return;
+        }
         float phase = seen.phase(Util.getMillis());
         float allowed = allowed(player);
         if (phase <= 0.0F || allowed <= 0.0F) {

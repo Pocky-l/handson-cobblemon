@@ -6,6 +6,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -17,6 +19,8 @@ import org.joml.Vector3f;
 
 import com.pockyl.diegesis.api.client.WorldHand;
 import com.pockyl.diegesis.api.client.WorldHands;
+import com.pockyl.handson_cobblemon.client.vr.SeenHand;
+import com.pockyl.handson_cobblemon.client.vr.SeenHands;
 
 /**
  * An item in a real, tracked hand, where Vivecraft draws it: what is given is judged and drawn at the thing the player sees, not
@@ -41,6 +45,29 @@ record VrItem(Vec3 at, Vec3 top, double half, Vec3 palm, Matrix4f turned) {
     private static final float SIZE_BLOCK = 0.3F;
     /** From the middle of an item's picture to its top, in parts of the model: pictures leave a margin. */
     private static final float HALF = 0.4F;
+
+    /**
+     * As the game draws a flat item in another player's hand: its middle over the arm's end and a little behind it, and from
+     * there to its top (blocks).
+     */
+    private static final float SEEN_OVER = 0.29F;
+    private static final float SEEN_BEHIND = 0.06F;
+    private static final double SEEN_HALF = 0.2;
+
+    /** The thing given in the real hand of the player who gives it, the local one or another one in view; null without one. */
+    static VrItem given(FeedGesture gesture, Entity actor, float partialTick) {
+        if (gesture.local) {
+            return gesture.real ? gesture.item : null;
+        }
+        return actor instanceof Player player
+                ? SeenHands.hand(player, gesture.hand, partialTick).map(VrItem::seen).orElse(null) : null;
+    }
+
+    private static VrItem seen(SeenHand hand) {
+        Vec3 top = hand.at(0.0F, 1.0F, 0.0F).subtract(hand.position());
+        return new VrItem(hand.at(0.0F, SEEN_OVER, SEEN_BEHIND), top, SEEN_HALF, hand.position(),
+                new Matrix4f().rotate(hand.rotation()));
+    }
 
     static VrItem of(WorldHand hand, ItemStack stack) {
         Matrix4f held = held(stack);

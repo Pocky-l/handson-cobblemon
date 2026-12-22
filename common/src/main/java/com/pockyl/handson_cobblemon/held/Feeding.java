@@ -28,6 +28,8 @@ import com.pockyl.diegesis.api.client.HandFeel;
 
 import com.pockyl.handson_cobblemon.HandsOnConfig;
 import com.pockyl.handson_cobblemon.client.HeldPokedex;
+import com.pockyl.handson_cobblemon.client.vr.SeenHand;
+import com.pockyl.handson_cobblemon.client.vr.SeenHands;
 import com.pockyl.handson_cobblemon.net.ModNetwork;
 import com.pockyl.handson_cobblemon.touch.PetSkin;
 
@@ -394,8 +396,9 @@ public final class Feeding {
                 if (now >= earliest) {
                     serving.firstBite = now;
                     serving.quick = !feeding.toss && i + 1 < feeding.servings.size();
-                    if (feeding.real && feeding.kind == FeedItems.Gesture.HOLD && feeding.item != null) {
-                        feeding.flyFrom(feeding.item.at().distanceTo(FeedSpot.of(pokemon, player, 1.0F).place()));
+                    VrItem given = VrItem.given(feeding, player, 1.0F);
+                    if (feeding.kind == FeedItems.Gesture.HOLD && given != null) {
+                        feeding.flyFrom(given.at().distanceTo(FeedSpot.of(pokemon, player, 1.0F).place()));
                     }
                     if (feeding.kind.pressed()) {
                         serving.chained = feeding.real || previous != null && previous.quick;
@@ -484,6 +487,7 @@ public final class Feeding {
         }
         RandomSource random = level.getRandom();
         FeedSpot.Spot spot = FeedSpot.of(pokemon, player, 1.0F);
+        VrItem given = VrItem.given(feeding, player, 1.0F);
         float side = (feeding.hand == InteractionHand.MAIN_HAND) == (player.getMainArm() == HumanoidArm.RIGHT) ? 1.0F : -1.0F;
         switch (feeding.kind) {
             case PALM, BITTER -> {
@@ -492,7 +496,7 @@ public final class Feeding {
                         crumbs(level, random, feeding, spot.mouth().add(spot.toward().scale(spot.head() * 0.3)), spot, CRUMBS);
                     }
                 } else {
-                    Vec3 treat = feeding.real && feeding.item != null ? feeding.item.at() : spot.palm();
+                    Vec3 treat = given != null ? given.at() : spot.palm();
                     if (crossed(now, serving.firstBite + FeedGesture.CHOMP_AT)) {
                         crumbs(level, random, feeding, treat, spot, CRUMBS);
                         VrGive.feel(feeding, HandFeel.TICK);
@@ -507,10 +511,10 @@ public final class Feeding {
                 float[] puffs = feeding.puffs(serving);
                 for (float puff : puffs) {
                     if (crossed(now, puff)) {
-                        if (feeding.real && feeding.item != null) {
+                        if (given != null) {
                             // From close by it would fly through the Pokemon: it spreads over its side instead.
-                            double off = Math.max(PetSkin.near(pokemon, feeding.item.end(), 1.0F).over(), 0.0);
-                            mist(level, random, spot, feeding.item.end(), Math.min(off / MIST_FLIES, 1.0), MIST_SPREADS);
+                            double off = Math.max(PetSkin.near(pokemon, given.end(), 1.0F).over(), 0.0);
+                            mist(level, random, spot, given.end(), Math.min(off / MIST_FLIES, 1.0), MIST_SPREADS);
                         } else {
                             mist(level, random, spot, spot.hold(FeedItems.Gesture.SPRAY, side)
                                     .add(FeedSpot.top(FeedItems.Gesture.SPRAY, spot, side, 0.0F, 0.0F).scale(0.25)), 1.0, 0.04);
@@ -528,7 +532,7 @@ public final class Feeding {
             }
             case SPRINKLE -> {
                 if (now >= serving.firstBite && now <= feeding.lastBite(serving)) {
-                    Vec3 from = feeding.real && feeding.item != null ? feeding.item.end() : spot.hold(FeedItems.Gesture.SPRINKLE, side)
+                    Vec3 from = given != null ? given.end() : spot.hold(FeedItems.Gesture.SPRINKLE, side)
                             .add(FeedSpot.top(FeedItems.Gesture.SPRINKLE, spot, side, 1.0F, now).scale(0.15));
                     if (crossed(now, serving.firstBite)) {
                         VrGive.feel(feeding, HandFeel.TICK);
@@ -589,6 +593,10 @@ public final class Feeding {
         Minecraft minecraft = Minecraft.getInstance();
         if (feeding.local && minecraft.options.getCameraType().isFirstPerson() && player instanceof AbstractClientPlayer client) {
             return FeedHand.tossFrom(minecraft, client, feeding.hand, 1.0F);
+        }
+        SeenHand tracked = SeenHands.hand(player, feeding.hand, 1.0F).orElse(null);
+        if (tracked != null) {
+            return tracked.position();
         }
         Vec3 look = player.getViewVector(1.0F);
         Vec3 flat = new Vec3(look.x, 0.0, look.z).normalize();

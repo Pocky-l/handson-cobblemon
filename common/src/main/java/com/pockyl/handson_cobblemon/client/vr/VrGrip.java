@@ -26,7 +26,7 @@ public final class VrGrip {
     /** And this far to the hand's inner side, degrees: a hand before the chest points inwards. */
     static final float TURN = 8.0F;
     /** Each half's outer edge stays this far up from flat when open, degrees: both displays look at the eyes, as an open book. */
-    static final float BEND = 6.0F;
+    public static final float BEND = 6.0F;
     /** Where the right hand has the device, in the model's pixels: across, through the middle of its thickness, its lower edge. */
     private static final float GRIP_X = 14.6F;
     private static final float GRIP_Y = 0.5F;
@@ -69,9 +69,13 @@ public final class VrGrip {
      * @return the device's space to the hand's
      */
     public static Matrix4f open(boolean right, float size, float bend) {
+        return open(right, WIDTH * size, bend, HALF_ARM);
+    }
+
+    /** The same for a device {@code wide} across in an arm of another thickness, {@code halfArm} its half, both in one unit. */
+    public static Matrix4f open(boolean right, float wide, float bend, float halfArm) {
         Quaternionf turn = turn(right);
-        float wide = WIDTH * size;
-        Vector3f at = new Vector3f(0.0F, -THUMB - wide / 32.0F, CLASP * wide).rotate(turn).add(0.0F, HALF_ARM, 0.0F);
+        Vector3f at = new Vector3f(0.0F, -THUMB - wide / 32.0F, CLASP * wide).rotate(turn).add(0.0F, halfArm, 0.0F);
         return pose(at, turn, new Vector3f(wide), held(right, bend));
     }
 

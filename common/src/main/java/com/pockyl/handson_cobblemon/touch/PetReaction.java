@@ -13,6 +13,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
+import com.pockyl.handson_cobblemon.client.vr.SeenHands;
+
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
@@ -221,7 +223,8 @@ public final class PetReaction {
     private static void turn(Player player, float partialTick, PoseStack poseStack) {
         PetGesture gesture = Petting.of(player);
         Minecraft minecraft = Minecraft.getInstance();
-        if (gesture == null || minecraft.level == null
+        // A model moved or turned would take tracked arms away from the real hands.
+        if (gesture == null || SeenHands.areTracked(player) || minecraft.level == null
                 || !(minecraft.level.getEntity(gesture.targetId) instanceof PokemonEntity pokemon)) {
             return;
         }

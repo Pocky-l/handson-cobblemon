@@ -12,6 +12,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
+import com.pockyl.handson_cobblemon.client.vr.SeenHands;
+
 /**
  * A player giving by hand seen from outside (the player's own body in third person): the arm with the item is held out
  * where the hand holds it for the Pokemon, the body bending down to a low one as the game's crouch bends it; tossing, the
@@ -36,7 +38,7 @@ public final class FeedPose {
         }
         FeedGesture gesture = Feeding.of(player);
         Minecraft minecraft = Minecraft.getInstance();
-        if (gesture == null || minecraft.level == null
+        if (gesture == null || SeenHands.areTracked(player) || minecraft.level == null
                 || !(minecraft.level.getEntity(gesture.targetId) instanceof PokemonEntity pokemon)) {
             return;
         }

@@ -4,6 +4,7 @@ import com.cobblemon.mod.common.item.PokedexItem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.PlayerModel;
@@ -25,6 +26,9 @@ import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+import com.pockyl.handson_cobblemon.client.vr.SeenHands;
+import com.pockyl.handson_cobblemon.client.vr.VrGrip;
+
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -42,6 +46,9 @@ public final class OthersDevice {
     private static final float MODEL_HALF_OPEN = 22.5F;
     /** Cobblemon has a few colours of the Pokedex; more split models than this kept means old ones from a reload. */
     private static final int MODELS_KEPT = 32;
+
+    /** Half the thickness of the player model's arm (model blocks). */
+    private static final float HALF_ARM = 2.0F / 16.0F;
 
     private static final Map<BakedModel, Halves> HALVES = new IdentityHashMap<>();
 
@@ -66,10 +73,16 @@ public final class OthersDevice {
             return false;
         }
         OthersPokedex.Seen seen = OthersPokedex.of(player);
-        if (seen == null || !seen.posed || seen.side != arm || player.getItemInHand(seen.hand()) != stack) {
+        if (seen == null || player.getItemInHand(seen.hand()) != stack) {
             return false;
         }
         Minecraft minecraft = Minecraft.getInstance();
+        // Which arm has the main hand's things is the VR mod's to say (its left-handed setting): the one asked for here.
+        float partialTick = minecraft.getTimer().getGameTimeDeltaPartialTick(true);
+        Quaternionf tracked = SeenHands.againstHead(player, seen.hand(), partialTick).orElse(null);
+        if (tracked == null && (!seen.posed || seen.side != arm)) {
+            return false;
+        }
         BakedModel baked = minecraft.getItemRenderer().getModel(stack, player.level(), player, player.getId());
         if (HALVES.size() > MODELS_KEPT) {
             // The models are baked anew on a resource reload; the old ones go.
@@ -79,9 +92,21 @@ public final class OthersDevice {
         if (halves.left().body().isEmpty() || halves.right().body().isEmpty()) {
             return false;
         }
-        Matrix4f frame = between(inHand(model, baked, arm), seen.device, seen.lift);
-        float unfold = (MODEL_HALF_OPEN - OthersPose.OPEN_ANGLE) * seen.open;
-        int screenLight = brighter(packedLight, seen.open);
+        Matrix4f frame;
+        float openAngle;
+        float open;
+        if (tracked != null) {
+            float phase = seen.phase(Util.getMillis());
+            open = OthersPokedex.part(phase, 0.0F, 1.0F);
+            openAngle = VrGrip.BEND;
+            frame = atTrackedHand(model, inHand(model, baked, arm), tracked, arm, open);
+        } else {
+            open = seen.open;
+            openAngle = OthersPose.OPEN_ANGLE;
+            frame = between(inHand(model, baked, arm), seen.device, seen.lift);
+        }
+        float unfold = (MODEL_HALF_OPEN - openAngle) * open;
+        int screenLight = brighter(packedLight, open);
 
         poseStack.pushPose();
         poseStack.mulPose(frame);
@@ -119,6 +144,26 @@ public final class OthersDevice {
         baked.getTransforms().getTransform(left ? ItemDisplayContext.THIRD_PERSON_LEFT_HAND : ItemDisplayContext.THIRD_PERSON_RIGHT_HAND)
                 .apply(left, hand);
         return new Matrix4f(hand.last().pose());
+    }
+
+    /**
+     * The device on its way from where the game draws it to how a VR player holds it open: its lower corner on the end of the
+     * arm as drawn, turned as the real hand is. The drawn arm points from the shoulder to the hand and does not tell that turn;
+     * the drawn head does, being turned as the real one: {@code againstHead} is the hand's turn from there.
+     */
+    private static Matrix4f atTrackedHand(PlayerModel<?> model, Matrix4f inHand, Quaternionf againstHead, HumanoidArm arm,
+                                          float open) {
+        boolean right = arm == HumanoidArm.RIGHT;
+        PoseStack drawn = new PoseStack();
+        model.translateToHand(arm, drawn);
+        Vector3f end = drawn.last().pose().transformPosition(new Vector3f((right ? -1.0F : 1.0F) / 16.0F, 0.625F, 0.0F));
+        // The model's space is upside down: half a turn about the way ahead.
+        Quaternionf turn = new Quaternionf().rotationZYX(model.head.zRot, model.head.yRot, model.head.xRot)
+                .rotateZ(Mth.PI).mul(againstHead);
+        float bend = Mth.lerp(open, MODEL_HALF_OPEN, VrGrip.BEND);
+        Matrix4f held = new Matrix4f().translationRotate(end, turn).mul(VrGrip.open(right, OthersPose.SCALE, bend, HALF_ARM));
+        Matrix4f from = new Matrix4f(inHand).translate(-0.5F, -0.5F, -0.5F);
+        return VrGrip.between(from, held, open, VrGrip.held(right, bend)).translate(0.5F, 0.5F, 0.5F);
     }
 
     /** {@code from} turned, moved and sized towards {@code to}, {@code amount} of the way: a turn, never a squash. */

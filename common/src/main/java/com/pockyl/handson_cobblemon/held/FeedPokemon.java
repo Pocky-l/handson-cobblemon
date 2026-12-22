@@ -98,8 +98,9 @@ public final class FeedPokemon {
         if (gesture.real) {
             VrGive.follow(gesture);
         }
+        VrItem given = VrItem.given(gesture, actor, partialTick);
         drawToss(minecraft, gesture, spot, feet, now, poseStack, buffer, packedLight);
-        drawGlide(minecraft, gesture, spot, feet, now, poseStack, buffer, packedLight);
+        drawGlide(minecraft, gesture, given, spot, feet, now, poseStack, buffer, packedLight);
         drawPressed(gesture, now, poseStack, buffer, packedLight);
         if (pokemon.isEvolving()) {
             // Its evolution has started: Cobblemon's own animation is left alone.
@@ -121,14 +122,14 @@ public final class FeedPokemon {
             body.translate(0.0F, CATCH_RISE * snap, 0.0F);
         } else {
             float lean = gesture.lean(now);
-            Vec3 to = gesture.real && gesture.item != null ? gesture.item.at()
+            Vec3 to = given != null ? given.at()
                     : holding ? spot.hold(FeedItems.Gesture.HOLD, 1.0F) : spot.palm();
             if (gesture.kind == FeedItems.Gesture.DRINK) {
                 // A tall Pokemon bends to the bottle's neck while it drinks, a small one barely moves: it is at its mouth.
                 float side = actor instanceof Player player
                         && (gesture.hand == InteractionHand.MAIN_HAND) == (player.getMainArm() == HumanoidArm.RIGHT) ? 1.0F : -1.0F;
                 float pour = gesture.pour(now);
-                to = gesture.real && gesture.item != null ? gesture.item.end()
+                to = given != null ? given.end()
                         : spot.hold(FeedItems.Gesture.DRINK, side).add(FeedSpot.top(FeedItems.Gesture.DRINK, spot, side, pour, now)
                         .scale(NECK));
                 snap = gesture.contact(now) * (0.4F + 0.6F * pour);
@@ -197,16 +198,15 @@ public final class FeedPokemon {
     }
 
     /** Items given to hold in flight: the new one from the palm to where the Pokemon holds it, the old one to the palm. */
-    private static void drawGlide(Minecraft minecraft, FeedGesture gesture, FeedSpot.Spot spot, Vec3 feet, float now,
+    private static void drawGlide(Minecraft minecraft, FeedGesture gesture, VrItem given, FeedSpot.Spot spot, Vec3 feet, float now,
                                   PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
         float u = gesture.glide(now);
         if (u < 0.0F || u >= 1.0F) {
             return;
         }
         float t = FeedGesture.ease(u);
-        boolean real = gesture.real && gesture.item != null;
-        Vec3 palm = real ? gesture.item.at() : spot.hold(FeedItems.Gesture.HOLD, 1.0F).add(0.0, GLIDE_ABOVE_PALM, 0.0);
-        float atPalm = real ? REAL_SIZE : GLIDE_SIZE;
+        Vec3 palm = given != null ? given.at() : spot.hold(FeedItems.Gesture.HOLD, 1.0F).add(0.0, GLIDE_ABOVE_PALM, 0.0);
+        float atPalm = given != null ? REAL_SIZE : GLIDE_SIZE;
         if (!gesture.stack.isEmpty()) {
             drawItem(minecraft, gesture.stack, palm.lerp(spot.place(), t), feet, Mth.lerp(t, atPalm, GLIDE_SIZE), 0.0F, poseStack,
                     buffer, packedLight);
@@ -276,7 +276,8 @@ public final class FeedPokemon {
         }
         float side = actor instanceof Player player
                 && (gesture.hand == InteractionHand.MAIN_HAND) == (player.getMainArm() == HumanoidArm.RIGHT) ? 1.0F : -1.0F;
-        Vec3 held = FeedSpot.held(gesture.kind, spot, side, 1.0F);
+        VrItem given = VrItem.given(gesture, actor, partialTick);
+        Vec3 held = given != null ? given.at() : FeedSpot.held(gesture.kind, spot, side, 1.0F);
         VertexConsumer glow = buffer.getBuffer(RenderType.lightning());
         glowAt(minecraft, held, feet, t, 1.0F, poseStack, glow);
         Vec3 touch = spot.touch(gesture.kind);

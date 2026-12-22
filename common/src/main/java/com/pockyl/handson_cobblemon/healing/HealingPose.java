@@ -13,6 +13,9 @@ import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+import com.pockyl.handson_cobblemon.client.vr.SeenHand;
+import com.pockyl.handson_cobblemon.client.vr.SeenHands;
+
 /**
  * The dealing player seen from outside (other players, or the user's own third-person view): the main arm is held out to
  * the tray a little below the straight line, as one offers, not points, and flicks up at each throw; each ball leaves the
@@ -39,6 +42,10 @@ public final class HealingPose {
     private static float lastHandAt = Float.NaN;
     private static Player lastHandOf;
 
+    /** On a tracked hand (VR) a ball lies on top of the arm's end: so far behind the end and over its middle (blocks). */
+    private static final double TRACKED_BEHIND = 0.1;
+    private static final double TRACKED_OVER = 0.17;
+
     private HealingPose() {
     }
 
@@ -48,7 +55,7 @@ public final class HealingPose {
             return;
         }
         HealingDeal deal = HealingDeals.ofUser(player.getUUID());
-        if (deal == null) {
+        if (deal == null || SeenHands.areTracked(player)) {
             return;
         }
         float partialTick = HealingDeals.partialTick();
@@ -90,6 +97,10 @@ public final class HealingPose {
 
     /** The centre of the ball in the user's fist this frame, in the world. */
     static Vec3 ballInHand(HealingDeal deal, Player player, float now, float partialTick) {
+        SeenHand tracked = SeenHands.hand(player, deal.hand, partialTick).orElse(null);
+        if (tracked != null) {
+            return tracked.at(0.0F, 0.0F, (float) TRACKED_BEHIND).add(0.0, TRACKED_OVER, 0.0);
+        }
         if (lastHandOf == player && Math.abs(now - lastHandAt) < FRESH) {
             return lastHand;
         }
