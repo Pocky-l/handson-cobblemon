@@ -14,6 +14,9 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 
+import com.pockyl.diegesis.api.client.WorldHands;
+import com.pockyl.diegesis.api.client.WorldHead;
+
 import com.pockyl.handson_cobblemon.HandsOnCobblemon;
 import com.pockyl.handson_cobblemon.HandsOnConfig;
 import com.pockyl.handson_cobblemon.client.HeldPokedex;
@@ -46,6 +49,9 @@ import java.util.UUID;
  * <p>The hand follows the head while the Pokemon looks round, turns or shifts, for as long as the arm reaches it: once
  * begun, neither a head that turns to the player nor one that nods out of the view ends it. It lets go, and goes back
  * from where it was, when the Pokemon walks off or the player looks away from it.
+ *
+ * <p>With tracked hands (VR) the player's own hand does it, without the key ({@link VrPetting}); the key stays for Pokemon
+ * it does not reach. There the Pokemon answers alone: no arm is drawn making the strokes.
  */
 public final class Petting {
     /**
@@ -236,7 +242,7 @@ public final class Petting {
         boolean comingOut = comingOut(pokemon);
         String refused = !canPet(player) ? "the player cannot pet now"
                 : !canBePetted(pokemon) && !comingOut ? "the Pokemon cannot be petted now"
-                : pokemon.getId() == refusedId && now(0.0F) < refusedUntil ? "the server refused it (angry)"
+                : isRefused(pokemon) ? "the server refused it (angry)"
                 : player.isShiftKeyDown() && !sneakIsFree(player, pokemon) ? "sneak-use is Cobblemon's here" : null;
         if (refused != null) {
             outcome("refused: " + refused);
@@ -296,6 +302,10 @@ public final class Petting {
             return;
         }
         PetGesture current = GESTURES.get(player.getId());
+        if (current != null && current.isByPalm() && current.isReaching()) {
+            outcome("the player's own hand is on a Pokemon");
+            return;
+        }
         if (current != null) {
             if (current.targetId != pokemon.getId()) {
                 if (retry || fresh) {
@@ -356,12 +366,7 @@ public final class Petting {
             PetReaction.look(pokemon.getId(), player.getId(), now + NOTICE_TICKS);
             if (retry ? called : mayCall(player, pokemon)) {
                 if (!retry && (calledId != pokemon.getId() || now - calledAt >= CALL_AGAIN || fresh)) {
-                    ModNetwork.sendToServer(new PetRelay.Call(pokemon.getId()));
-                    if (calledId != pokemon.getId()) {
-                        calledMovedAt = -1000.0F;
-                    }
-                    calledId = pokemon.getId();
-                    calledAt = now;
+                    call(player, pokemon, now);
                 }
                 pend(pokemon, pointed, WAIT_CALLED);
                 pendingCalled = true;
@@ -378,6 +383,52 @@ public final class Petting {
         GESTURES.put(player.getId(), gesture);
         PetReaction.cancelHop(pokemon.getId(), now);
         TouchSync.sendLocal(pokemon.getId(), true);
+    }
+
+    /** Calls the Pokemon to the hand: it looks at the player, and the server walks it up if it may. */
+    static void call(LocalPlayer player, PokemonEntity pokemon, float now) {
+        PetReaction.look(pokemon.getId(), player.getId(), now + NOTICE_TICKS);
+        ModNetwork.sendToServer(new PetRelay.Call(pokemon.getId()));
+        if (calledId != pokemon.getId()) {
+            calledMovedAt = -1000.0F;
+        }
+        calledId = pokemon.getId();
+        calledAt = now;
+    }
+
+    /** Whether this Pokemon was called a moment ago and the call may still be on. */
+    static boolean isCalled(PokemonEntity pokemon) {
+        return calledId == pokemon.getId() && now(0.0F) - calledAt < WAIT_CALLED;
+    }
+
+    /**
+     * The player's own hand has begun to pet this Pokemon. A gesture of the use key on it goes over to the hand; one on
+     * another Pokemon ends first, and the hand asks again until it has.
+     */
+    static void byHand(LocalPlayer player, PokemonEntity pokemon, PetSpot spot) {
+        float now = now(0.0F);
+        PetGesture gesture = GESTURES.get(player.getId());
+        if (gesture != null && gesture.targetId != pokemon.getId()) {
+            if (gesture.isReaching()) {
+                letGoOf(gesture, now);
+            }
+            if (gesture.contact(now) > 0.0F) {
+                return;
+            }
+            gesture = null;
+        }
+        boolean fresh = gesture == null;
+        boolean told = !fresh && gesture.isReaching();
+        if (fresh) {
+            gesture = new PetGesture(player.getId(), pokemon.getId(), true, spot, PetBody.Stance.KNEEL, now, false);
+            GESTURES.put(player.getId(), gesture);
+        }
+        gesture.toPalm(now, fresh);
+        pending = null;
+        PetReaction.cancelHop(pokemon.getId(), now);
+        if (!told) {
+            TouchSync.sendLocal(pokemon.getId(), true);
+        }
     }
 
     /** A start that reaches from where the player stands, and how its spot was looked for. */
@@ -513,6 +564,7 @@ public final class Petting {
         ticks++;
         if (minecraft.level == null || minecraft.player == null) {
             GESTURES.clear();
+            VrPetting.forget();
             PetEyes.clear();
             PetReaction.clear();
             useWasDown = false;
@@ -523,6 +575,7 @@ public final class Petting {
         }
         float now = now(0.0F);
         PetEyes.forget(now);
+        VrPetting.tick(minecraft, minecraft.player);
         Iterator<PetGesture> it = GESTURES.values().iterator();
         while (it.hasNext()) {
             PetGesture gesture = it.next();
@@ -538,6 +591,8 @@ public final class Petting {
             boolean wasReaching = gesture.isReaching();
             if (gesture.isWaiting()) {
                 stepIn(gesture, actor, pokemon, now);
+            } else if (gesture.isByPalm()) {
+                byPalm(gesture, minecraft.player, pokemon, now);
             } else if (moved(gesture, actor, now)) {
                 ended(gesture, "the player moved or was hurt");
                 gesture.quit(now);
@@ -573,8 +628,14 @@ public final class Petting {
                     gesture.letGo(now);
                 }
             }
+            if (gesture.palm != null) {
+                gesture.palm.tick();
+            }
             if (gesture.isReaching() && !gesture.isWaiting()) {
                 PetEffects.tick(gesture, pokemon, actor, now);
+            }
+            if (gesture.local && !gesture.isByPalm()) {
+                VrPetting.feelKey(gesture, now);
             }
             gesture.tick(now);
             if (gesture.isReaching() && gesture.touched() && gesture.touchedFeet == null) {
@@ -585,7 +646,7 @@ public final class Petting {
                     TouchSync.sendLocal(gesture.targetId, false);
                 }
                 float strokes = gesture.strokes(now);
-                if (strokes > 0.3F && !gesture.walkedOff) {
+                if ((gesture.isByPalm() ? gesture.palm.isAnswered() : strokes > 0.3F) && !gesture.walkedOff) {
                     PetReaction.hop(pokemon.getId(), now + HOP_DELAY, strokes);
                 }
             }
@@ -601,6 +662,22 @@ public final class Petting {
         useWasDown = minecraft.options.keyUse.isDown();
         if (!useWasDown) {
             slippedFrom = -1;
+        }
+    }
+
+    /** The player's own hand is on the Pokemon, for as long as {@link VrPetting} says so and nothing comes between them. */
+    private static void byPalm(PetGesture gesture, LocalPlayer player, PokemonEntity pokemon, float now) {
+        if (!gesture.isReaching()) {
+            return;
+        }
+        boolean disturbed = player.hurtTime > 0 || !canBePetted(pokemon);
+        if (disturbed) {
+            VrPetting.stop();
+        }
+        if (!VrPetting.isPetting(pokemon)) {
+            // No answer for a hand that was struck away, nor from a Pokemon that walked off from under it.
+            gesture.walkedOff = disturbed || walkedOff(gesture, pokemon);
+            gesture.breakOff(now);
         }
     }
 
@@ -626,7 +703,7 @@ public final class Petting {
      * Whether a click out of reach calls this Pokemon to the hand: the option is on (the server's own file decides whether
      * the Pokemon walks), and it is wild or the player's own. Another player's only looks.
      */
-    private static boolean mayCall(LocalPlayer player, PokemonEntity pokemon) {
+    static boolean mayCall(LocalPlayer player, PokemonEntity pokemon) {
         UUID owner = pokemon.getOwnerUUID();
         return HandsOnConfig.COME_TO_HAND.get() && (owner == null || owner.equals(player.getUUID()));
     }
@@ -645,7 +722,8 @@ public final class Petting {
             return true;
         }
         Vec3 point = start.spot().pointFrom(pokemon, 1.0F, player.position());
-        return point.subtract(player.getEyePosition()).normalize().dot(player.getViewVector(1.0F)) >= EASY_VIEW_COS;
+        Look look = Look.of(player);
+        return point.subtract(look.eye()).normalize().dot(look.view()) >= EASY_VIEW_COS;
     }
 
     /** A called Pokemon still walking up: moving now or a moment ago. */
@@ -728,8 +806,12 @@ public final class Petting {
      * is checked against the Pokemon ({@link #sneakIsFree}).
      */
     private static boolean canPet(LocalPlayer player) {
-        return player.isAlive() && !player.isSpectator() && !player.isPassenger()
-                && !player.isSleeping() && player.getMainHandItem().isEmpty()
+        return player.getMainHandItem().isEmpty() && mayPet(player);
+    }
+
+    /** The same whatever the hands hold: a tracked hand answers for itself. */
+    static boolean mayPet(LocalPlayer player) {
+        return player.isAlive() && !player.isSpectator() && !player.isPassenger() && !player.isSleeping()
                 && CobblemonClient.INSTANCE.getBattle() == null && !HeldPokedex.isShown();
     }
 
@@ -739,6 +821,11 @@ public final class Petting {
     private static boolean comingOut(PokemonEntity pokemon) {
         return pokemon.getBeamMode() == 1 && pokemon.isAlive() && !pokemon.isBattling() && !pokemon.isBattleClone()
                 && !pokemon.isEvolving() && !pokemon.isVehicle() && !pokemon.isPassenger();
+    }
+
+    /** Whether the server would not take the hand on this Pokemon a moment ago. */
+    static boolean isRefused(PokemonEntity pokemon) {
+        return pokemon.getId() == refusedId && now(0.0F) < refusedUntil;
     }
 
     /**
@@ -755,6 +842,10 @@ public final class Petting {
         }
         PetGesture current = GESTURES.get(player.getId());
         if (current != null && current.targetId == pokemon.getId()) {
+            if (current.isByPalm()) {
+                VrPetting.stop();
+                current.walkedOff = true;
+            }
             current.breakOff(now);
         }
     }
@@ -817,16 +908,26 @@ public final class Petting {
         return inView(player, spot, pokemon, LOSE_ANGLE_COS) ? null : LOOKED_AWAY;
     }
 
+    /** Where the player's eyes are and which way they look: in VR the headset, as the game's own look follows the hand there. */
+    private record Look(Vec3 eye, Vec3 view) {
+        private static Look of(LocalPlayer player) {
+            WorldHead head = WorldHands.isTracking() ? WorldHands.head().orElse(null) : null;
+            return head != null ? new Look(head.position(), head.forward())
+                    : new Look(player.getEyePosition(), player.getViewVector(1.0F));
+        }
+    }
+
     /** Whether the spot is this near the middle of the player's view, or the player looks at the Pokemon itself. */
     private static boolean inView(LocalPlayer player, Vec3 spot, PokemonEntity pokemon, double cos) {
-        Vec3 eye = player.getEyePosition();
-        Vec3 view = player.getViewVector(1.0F);
+        Look look = Look.of(player);
+        Vec3 eye = look.eye();
+        Vec3 view = look.view();
         return spot.distanceTo(eye) < 0.3 || spot.subtract(eye).normalize().dot(view) >= cos
                 || looksAt(eye, view, pokemon.getBoundingBox());
     }
 
     /** Whether the view goes to this box or passes it within {@link #LOOK_AT_COS}. */
-    private static boolean looksAt(Vec3 eye, Vec3 view, AABB box) {
+    static boolean looksAt(Vec3 eye, Vec3 view, AABB box) {
         if (box.contains(eye)) {
             return true;
         }

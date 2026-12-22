@@ -79,6 +79,11 @@ final class PetGesture {
     private float returnAt = -1.0F;
     private Vec3 returnPalm;
     private Vec3 returnNormal;
+    /** The real hand (VR) on the Pokemon, whose movement the Pokemon answers instead of the rhythm; null without one. */
+    PetPalm palm;
+    private boolean byPalm;
+    /** How much of the answer is to the real hand: it blends between that and the rhythm. */
+    private final Ease palmShare = new Ease();
 
     PetGesture(int actorId, int targetId, boolean local, PetSpot spot, PetBody.Stance stance, float now, boolean waiting) {
         this.actorId = actorId;
@@ -110,6 +115,51 @@ final class PetGesture {
 
     boolean isWaiting() {
         return waiting;
+    }
+
+    /**
+     * A real hand has begun to pet the Pokemon: from now on it answers that hand. A gesture just begun has no body to settle;
+     * one the use key began, or whose hand goes back, blends over from where it is.
+     */
+    void toPalm(float now, boolean fresh) {
+        if (fresh) {
+            palm = new PetPalm(0.0F);
+            palmShare.set(now, 1.0F, 0.0F, 1.0F, 0.0F);
+            hand.set(now, 0.0F, 0.0F, 1.0F, REACH_TICKS);
+            settled.set(now, 0.0F, 0.0F, 0.0F, 0.0F);
+        } else if (!byPalm) {
+            palm = new PetPalm(strokes(now));
+            palmShare.retarget(now, 1.0F, REACH_TICKS);
+        }
+        byPalm = true;
+        letGoAt = -1.0F;
+        waiting = false;
+        if (!reaching) {
+            reaching = true;
+            hand.retarget(now, 1.0F, REACH_TICKS);
+            leftPalm = null;
+            leftNormal = null;
+            touchedFeet = null;
+            walkedOff = false;
+        }
+    }
+
+    /** The use key takes over from a real hand that has left: the rhythm goes on from its strokes. */
+    private void toKey(float now) {
+        float strokes = strokes(now);
+        byPalm = false;
+        startedAt = now - REACH_TICKS - STROKE_TICKS * strokes;
+        palmShare.retarget(now, 0.0F, REACH_TICKS);
+    }
+
+    /** Whether a real hand pets, not the use key's. */
+    boolean isByPalm() {
+        return byPalm;
+    }
+
+    /** How much of what the Pokemon does answers the real hand, 0 to 1. */
+    float palmShare(float now) {
+        return palm == null ? 0.0F : palmShare.value(now);
     }
 
     /** The hand is let go: it finishes the press of the pats asked for, then goes back. */
@@ -175,6 +225,9 @@ final class PetGesture {
     void holdAgain(float now) {
         letGoAt = -1.0F;
         if (!reaching && !waiting) {
+            if (byPalm) {
+                toKey(now);
+            }
             reaching = true;
             hand.retarget(now, 1.0F, REACH_TICKS);
             if (settled.to < 1.0F) {
@@ -265,7 +318,12 @@ final class PetGesture {
         if (waiting) {
             return -1.0F;
         }
-        return (now - startedAt - REACH_TICKS) / STROKE_TICKS;
+        return byPalm ? palm.strokes() : (now - startedAt - REACH_TICKS) / STROKE_TICKS;
+    }
+
+    /** The strokes a tick ago. */
+    float strokesBefore(float now) {
+        return byPalm ? palm.strokesBefore() : strokes(now - 1.0F);
     }
 
     /** The first moment at or after {@code at} when a stroke's press ends. */

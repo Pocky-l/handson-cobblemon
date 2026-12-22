@@ -8,6 +8,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import com.pockyl.handson_cobblemon.client.ConfigScreen;
 import com.pockyl.handson_cobblemon.net.ModNetwork;
 import com.pockyl.handson_cobblemon.net.ModNetworkClient;
+import com.pockyl.handson_cobblemon.touch.VrPetting;
 
 /** The client's half on NeoForge; loaded on the client only. */
 final class NeoForgeClient {
@@ -22,5 +23,6 @@ final class NeoForgeClient {
             }
         });
         ModNetworkClient.init();
+        VrPetting.register();
     }
 }

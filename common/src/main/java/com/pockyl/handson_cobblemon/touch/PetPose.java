@@ -74,7 +74,7 @@ public final class PetPose {
         }
         PetGesture gesture = Petting.of(player);
         Minecraft minecraft = Minecraft.getInstance();
-        if (gesture == null || minecraft.level == null
+        if (gesture == null || gesture.isByPalm() || minecraft.level == null
                 || !(minecraft.level.getEntity(gesture.targetId) instanceof PokemonEntity pokemon)) {
             return;
         }

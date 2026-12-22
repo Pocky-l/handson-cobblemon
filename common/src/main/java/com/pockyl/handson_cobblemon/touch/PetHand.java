@@ -25,6 +25,8 @@ import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+import com.pockyl.diegesis.api.client.WorldHands;
+
 import com.pockyl.handson_cobblemon.mixin.touch.GameRendererAccessor;
 
 /**
@@ -62,14 +64,17 @@ public final class PetHand {
     private PetHand() {
     }
 
-    /** The player's own hand is on its way to a Pokemon, on it or coming back. */
+    /**
+     * The player's own hand is on its way to a Pokemon, on it or coming back. Never in VR: no arm of ours is drawn there, and
+     * the game's pass for the hands is left as it is.
+     */
     public static boolean isPetting() {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || !minecraft.player.getMainHandItem().isEmpty()) {
             return false;
         }
         PetGesture gesture = Petting.of(minecraft.player);
-        return gesture != null && gesture.local;
+        return gesture != null && gesture.local && !WorldHands.isVr();
     }
 
     /**

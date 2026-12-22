@@ -46,6 +46,8 @@ public final class PetReaction {
     private static final float LOOK_DOWN = 25.0F;
     /** A Pokemon moving this far in a tick (blocks) is walking. */
     private static final double WALKING = 0.02;
+    /** A player petting with a real hand may lean right over a small one: this near (blocks, level) it turns to nobody. */
+    private static final double LEANS_OVER = 0.3;
 
     private static final Map<Integer, Hop> HOPS = new HashMap<>();
     private static final Map<Integer, Look> LOOKS = new HashMap<>();
@@ -101,7 +103,7 @@ public final class PetReaction {
                 looks.remove();
                 continue;
             }
-            if (!walking(pokemon)) {
+            if (!walking(pokemon) && !leansOver(pokemon, actor)) {
                 face(pokemon, actor);
             }
         }
@@ -115,6 +117,12 @@ public final class PetReaction {
         double dx = pokemon.getX() - pokemon.xo;
         double dz = pokemon.getZ() - pokemon.zo;
         return dx * dx + dz * dz > WALKING * WALKING;
+    }
+
+    /** Every small move of a head right over it would spin the Pokemon round under the hand. */
+    private static boolean leansOver(PokemonEntity pokemon, Entity actor) {
+        PetGesture gesture = Petting.of(actor);
+        return gesture != null && gesture.isByPalm() && pokemon.position().subtract(actor.position()).horizontalDistance() < LEANS_OVER;
     }
 
     /**

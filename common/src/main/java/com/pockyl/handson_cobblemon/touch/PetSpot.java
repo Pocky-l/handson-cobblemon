@@ -62,9 +62,30 @@ final class PetSpot {
 
     /**
      * The head as a frame in the world: the crown, which way the top of the head and the back of the
-     * head face, and the head's size (crown to face).
+     * head face, the head's size (crown to face) and its block in this frame.
      */
-    record Head(Vec3 crown, Vec3 up, Vec3 back, double size) {
+    record Head(Vec3 crown, Vec3 up, Vec3 back, double size, HeadBox box) {
+        private Vec3 across() {
+            return up.cross(back);
+        }
+
+        /** A direction of the world in the head's frame: across it, up, to its back. */
+        Vec3 inHead(Vec3 direction) {
+            return new Vec3(direction.dot(across()), direction.dot(up), direction.dot(back));
+        }
+
+        /** A direction of the head's frame in the world. */
+        Vec3 inWorld(Vec3 local) {
+            return across().scale(local.x).add(up.scale(local.y)).add(back.scale(local.z));
+        }
+    }
+
+    /**
+     * The fur nearest to a real palm: how far the palm is over it (less than zero inside), the point, which way it faces,
+     * where on the head the palm lies from its middle (level, 1 at its side; zero on a flank), the palm's movement over it as a
+     * stroke goes (across, off the fur, to the back of the head or down the flank), and the head's size.
+     */
+    record Fur(boolean onHead, double above, Vec3 at, Vec3 normal, Vec3 side, Vec3 motion, double size) {
     }
 
     final boolean onHead;
@@ -205,6 +226,50 @@ final class PetSpot {
         return out.lengthSqr() < 1.0E-9 ? new Vec3(0.0, 1.0, 0.0) : out.normalize();
     }
 
+    /**
+     * The fur a real palm is at: the head's, and on a very big Pokemon the side's where that is nearer. Before the Pokemon
+     * reacts to the hand, so a head that leans under the palm is not taken for a palm that moves.
+     *
+     * @param motion how fast the palm moves over the Pokemon (blocks a tick)
+     */
+    static Fur furAt(PokemonEntity pokemon, Entity actor, Vec3 palm, Vec3 motion, float partialTick) {
+        Head head = headOrTop(pokemon, partialTick);
+        Vec3 local = head.inHead(palm.subtract(head.crown));
+        double above = head.box.above(local);
+        if (sideAllowed(pokemon, actor)) {
+            Vec3 feet = pokemon.getPosition(partialTick);
+            double rx = Math.max(pokemon.getBbWidth() * 0.5 * FLANK_WIDTH, 0.05);
+            double ry = Math.max(pokemon.getBbHeight() * 0.5, 0.05);
+            Vec3 off = palm.subtract(feet).subtract(0.0, ry, 0.0);
+            double out = Math.max(scaled(off, rx, ry).length(), 1.0E-3);
+            double overSide = off.length() * (1.0 - 1.0 / out);
+            if (overSide < above) {
+                Vec3 at = palm.subtract(off).add(off.scale(1.0 / out));
+                Vec3 normal = outward(pokemon, partialTick, at);
+                Vec3 across = new Vec3(-normal.z, 0.0, normal.x);
+                across = across.lengthSqr() < 1.0E-6 ? new Vec3(1.0, 0.0, 0.0) : across.normalize();
+                return new Fur(false, overSide, at, normal, Vec3.ZERO,
+                        new Vec3(motion.dot(across), motion.dot(normal), motion.dot(across.cross(normal))), HEAD_MAX);
+            }
+        }
+        HeadBox.Fur fur = head.box.under(local);
+        Vec3 side = head.inWorld(new Vec3(local.x / head.box.halfWidth(), 0.0,
+                (local.z - head.box.behind()) / head.box.halfLength()));
+        return new Fur(true, above, head.crown.add(head.inWorld(fur.at())), head.inWorld(fur.normal()),
+                new Vec3(side.x, 0.0, side.z), head.inHead(motion), head.size);
+    }
+
+    /** The head's frame, or for a model that tells nothing of its head one at the top of the box. */
+    private static Head headOrTop(PokemonEntity pokemon, float partialTick) {
+        Head head = headFrame(pokemon, partialTick);
+        if (head != null) {
+            return head;
+        }
+        double size = Mth.clamp(pokemon.getBbWidth() * 0.3, HEAD_MIN, HEAD_MAX);
+        return new Head(crownWithout(pokemon, pokemon.getPosition(partialTick), partialTick), new Vec3(0.0, 1.0, 0.0),
+                fromBody(new Vec3(0.0, 0.0, -1.0), yaw(pokemon, partialTick)), size, HeadBox.of(size).scaled(1.0, HEAD_LIFT));
+    }
+
     /** The yaw (degrees) of a frame at {@code from} whose forward points at {@code to}. */
     static float towards(Vec3 from, Vec3 to) {
         return (float) (Mth.atan2(-(to.x - from.x), to.z - from.z) * Mth.RAD_TO_DEG);
@@ -295,8 +360,9 @@ final class PetSpot {
                 : from.size() > 0.0 ? Mth.clamp(from.size() * scale, HEAD_MIN, HEAD_MAX)
                 : Mth.clamp(pokemon.getBbWidth() * 0.3, HEAD_MIN, HEAD_MAX);
         Vec3 upWorld = new Vec3(up.x, up.y, up.z);
+        HeadBox box = from.box() != null ? from.box().scaled(scale, HEAD_LIFT) : HeadBox.of(size).scaled(1.0, HEAD_LIFT);
         return new Head(feet.add(crown.x, crown.y, crown.z).add(upWorld.scale(HEAD_LIFT)), upWorld,
-                new Vec3(back.x, back.y, back.z), size);
+                new Vec3(back.x, back.y, back.z), size, box);
     }
 
     /** The model's own account of its head; null before the model was first drawn, or when it tells nothing. */

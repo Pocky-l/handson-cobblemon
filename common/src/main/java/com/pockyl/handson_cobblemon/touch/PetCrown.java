@@ -24,7 +24,7 @@ import java.util.WeakHashMap;
  * <p>Read once per model from its resting pose, which also tells how high the head of a standing Pokemon is: a size, the
  * same whatever the Pokemon is doing.
  */
-record PetCrown(String anchor, Vector3f crown, Vector3f up, Vector3f back, double size, double standing, double ahead) {
+record PetCrown(String anchor, Vector3f crown, Vector3f up, Vector3f back, double size, double standing, double ahead, HeadBox box) {
     /** Locators to hang the crown on when there is no head locator, best first. */
     private static final String[] ANCHORS = {"eye1", "eye2", "eye3", "face", "mouth", "head1"};
     /** Models are measured in pixels from the ground between their feet, y down and the front at -z. */
@@ -39,10 +39,18 @@ record PetCrown(String anchor, Vector3f crown, Vector3f up, Vector3f back, doubl
     private static final double SIZE_OF_SKULL = 0.5;
 
     private static final Map<PosableModel, PetCrown> BY_MODEL = new WeakHashMap<>();
-    private static final PetCrown NONE = new PetCrown("", new Vector3f(), new Vector3f(), new Vector3f(), 0.0, 0.0, 0.0);
+    private static final PetCrown NONE = new PetCrown("", new Vector3f(), new Vector3f(), new Vector3f(), 0.0, 0.0, 0.0, null);
 
-    /** One cube in the resting model's space (blocks, y down). */
-    private record Skull(Vector3f crown, double length) {
+    /** How far under Cobblemon's own head locator the skull's top may lie (pixels), and under the eyes' middle over it. */
+    private static final float UNDER_LOCATOR = 3.0F;
+    private static final float UNDER_EYES = 1.0F;
+
+    /** One cube in the resting model's space (blocks, y down); {@code middle}: of its top, null when no cube was found. */
+    private record Skull(Vector3f crown, double length, Vector3f middle, double width, double height) {
+        /** The cube as seen from a crown in the resting model; null when there is none. */
+        private HeadBox from(Vector3f crown) {
+            return middle == null ? null : new HeadBox(width * 0.5, height, length * 0.5, crown.y - middle.y, middle.z - crown.z);
+        }
     }
 
     /** The crown of this model, null when it has no locator to hang it on. */
@@ -56,13 +64,13 @@ record PetCrown(String anchor, Vector3f crown, Vector3f up, Vector3f back, doubl
         if (path != null) {
             Vector3f crown = rest(path, "head").getTranslation(new Vector3f());
             return new PetCrown("head", new Vector3f(), new Vector3f(0.0F, 1.0F, 0.0F), new Vector3f(0.0F, 0.0F, 1.0F), 0.0,
-                    -crown.y, -crown.z);
+                    -crown.y, -crown.z, skull(path, crown, UNDER_LOCATOR).from(crown));
         }
         for (String anchor : ANCHORS) {
             path = path(model.getLocatorAccess(), anchor);
             if (path != null) {
                 Matrix4f rest = rest(path, anchor);
-                return from(anchor, rest, skull(path, middle(model, rest, anchor)));
+                return from(anchor, rest, skull(path, middle(model, rest, anchor), UNDER_EYES));
             }
         }
         return NONE;
@@ -75,7 +83,7 @@ record PetCrown(String anchor, Vector3f crown, Vector3f up, Vector3f back, doubl
         return new PetCrown(anchor, back.transformPosition(new Vector3f(crown)),
                 back.transformDirection(new Vector3f(0.0F, -1.0F, 0.0F)).normalize(),
                 back.transformDirection(new Vector3f(0.0F, 0.0F, 1.0F)).normalize(),
-                skull.length * SIZE_OF_SKULL, -crown.y, -crown.z);
+                skull.length * SIZE_OF_SKULL, -crown.y, -crown.z, skull.from(crown));
     }
 
     /** Between the two eyes; the anchor itself on a model with one. */
@@ -90,8 +98,11 @@ record PetCrown(String anchor, Vector3f crown, Vector3f up, Vector3f back, doubl
         return middle;
     }
 
-    /** The skull round the eyes: up from the eye, the first bone with a cube of its own that spans the middle. */
-    private static Skull skull(List<LocatorAccess> path, Vector3f middle) {
+    /**
+     * The skull round the eyes: up from the eye, the first bone with a cube of its own that spans the middle and reaches as
+     * high as it, less {@code under} pixels.
+     */
+    private static Skull skull(List<LocatorAccess> path, Vector3f middle, float under) {
         for (int i = path.size() - 1; i >= 0; i--) {
             if (!((Object) path.get(i).getJoint() instanceof ModelPart part)) {
                 continue;
@@ -111,17 +122,19 @@ record PetCrown(String anchor, Vector3f crown, Vector3f up, Vector3f back, doubl
                 Vector3f top = rest.transformPosition(new Vector3f((cube.minX + cube.maxX) * 0.5F, cube.minY,
                         Mth.lerp(FROM_FRONT, cube.minZ, cube.maxZ)).mul(PIXEL));
                 if (middle.x < Math.min(from.x, to.x) - 0.01F || middle.x > Math.max(from.x, to.x) + 0.01F
-                        || top.y > middle.y + PIXEL) {
+                        || top.y > middle.y + under * PIXEL) {
                     return;
                 }
                 most[0] = wide * high * deep;
-                best[0] = new Skull(top, deep * PIXEL);
+                Vector3f over = rest.transformPosition(new Vector3f((cube.minX + cube.maxX) * 0.5F, cube.minY,
+                        (cube.minZ + cube.maxZ) * 0.5F).mul(PIXEL));
+                best[0] = new Skull(top, deep * PIXEL, over, wide * PIXEL, high * PIXEL);
             });
             if (best[0] != null) {
                 return best[0];
             }
         }
-        return new Skull(new Vector3f(middle).add(0.0F, -ABOVE_EYES * PIXEL, BEHIND_EYES * PIXEL), 0.0);
+        return new Skull(new Vector3f(middle).add(0.0F, -ABOVE_EYES * PIXEL, BEHIND_EYES * PIXEL), 0.0, null, 0.0, 0.0);
     }
 
     /** The bones from the root down to the one that carries this locator, or null. */

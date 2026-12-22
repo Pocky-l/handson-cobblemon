@@ -43,7 +43,7 @@ final class PetEffects {
 
     /** Runs the effects whose moment fell into the tick that just ended. */
     static void tick(PetGesture gesture, PokemonEntity pokemon, Entity actor, float now) {
-        float before = gesture.strokes(now - 1.0F);
+        float before = gesture.strokesBefore(now);
         float after = gesture.strokes(now);
         if (after <= 0.0F || gesture.contact(now) < 0.5F) {
             return;

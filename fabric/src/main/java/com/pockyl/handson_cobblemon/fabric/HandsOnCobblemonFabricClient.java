@@ -9,6 +9,7 @@ import com.pockyl.handson_cobblemon.net.ModNetwork;
 import com.pockyl.handson_cobblemon.net.ModNetworkClient;
 import com.pockyl.handson_cobblemon.net.ModPayloads;
 import com.pockyl.handson_cobblemon.station.Stations;
+import com.pockyl.handson_cobblemon.touch.VrPetting;
 
 /** Fabric entry, client: receiving the payloads, the petting client and the stations. */
 public final class HandsOnCobblemonFabricClient implements ClientModInitializer {
@@ -25,6 +26,7 @@ public final class HandsOnCobblemonFabricClient implements ClientModInitializer 
         });
         ModNetworkClient.init();
         Stations.initClient();
+        VrPetting.register();
     }
 
     private static <T extends CustomPacketPayload> void toClient(ModPayloads.ToClient<T> payload) {
