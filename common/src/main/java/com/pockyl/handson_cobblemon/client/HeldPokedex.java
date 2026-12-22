@@ -15,6 +15,7 @@ import org.joml.Matrix4fc;
 import org.joml.Vector2f;
 import org.joml.Vector3f;
 
+import com.pockyl.diegesis.api.client.WorldHands;
 import com.pockyl.handson_cobblemon.HandsOnConfig;
 
 /**
@@ -86,14 +87,16 @@ public final class HeldPokedex {
     /**
      * Called for every screen the game is about to show: Cobblemon's Pokedex screen opened from the item in hand is
      * taken up in the hands instead. One opened from a block, while the hands cannot be seen, or without Cobblemon's
-     * model of the device, stays as it is.
+     * model of the device, stays as it is. So does one opened in VR: the VR mod draws the hands itself and never asks for
+     * ours, so Cobblemon's own screen hangs before the player there and is worked by the controller's ray.
      */
     public static Screen hold(Screen screen) {
         if (!(screen instanceof PokedexGUI pokedex) || pokedex.getBlockPos() != null || !HandsOnConfig.on(HandsOnConfig.HELD_POKEDEX)) {
             return screen;
         }
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || !minecraft.options.getCameraType().isFirstPerson() || minecraft.options.hideGui) {
+        if (minecraft.player == null || !minecraft.options.getCameraType().isFirstPerson() || minecraft.options.hideGui
+                || WorldHands.isVr()) {
             return screen;
         }
         InteractionHand hand = minecraft.player.isUsingItem() && minecraft.player.getUseItem().getItem() instanceof PokedexItem
