@@ -5,7 +5,7 @@
   "camera": {"position": [8, 33.667, -7.604], "target": [8, 16.815, 6.538], "fov": 30},
   "interface": {"hide_player": true, "inventory_panel": false, "hover_outline": false},
   "nodes": [
-    {"id": "pokedex", "pos": [8, 16.815, 6.538], "rotation": [22.5, 180, 0], "strokes": true,
-      "collider": {"from": [-4.51, -0.3, -3.02], "to": [4.51, 0.3, 3.02]}}
+    {"id": "pokedex", "pos": [8, 16.815, 6.538], "rotation": [22.5, 180, 0], "strokes": true, "touch_screen": true,
+      "collider": {"from": [-4.51, -0.3, -3.02], "to": [4.51, 0.02, 3.02]}}
   ]
 }

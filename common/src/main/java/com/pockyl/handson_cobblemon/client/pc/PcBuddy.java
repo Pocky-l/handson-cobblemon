@@ -87,10 +87,13 @@ final class PcBuddy {
     // Input, in the desktop's GUI pixels
     // ---------------------------------------------------------------------------------------------------------------
 
+    boolean isAt(double px, double py) {
+        return Math.abs(px - x) <= SIZE * 0.35F && py <= y + 1.0F && py >= y - HEIGHT - 4.0F - lift(PcDesktop.now());
+    }
+
     /** True when {@code px, py} is on it: it takes the press. */
     boolean press(double px, double py) {
-        float lift = lift(PcDesktop.now());
-        if (Math.abs(px - x) > SIZE * 0.35F || py > y + 1.0F || py < y - HEIGHT - 4.0F - lift) {
+        if (!isAt(px, py)) {
             return false;
         }
         pressing = true;

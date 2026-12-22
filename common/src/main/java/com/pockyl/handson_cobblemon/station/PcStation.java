@@ -32,6 +32,8 @@ public final class PcStation {
                 // The PC's facing names its back: its model is turned round, the monitor towards the placer.
                 .orientation(StationType.Orientation.BLOCK_OPPOSITE)
                 .clientOnly()
+                // It sounds and lights up for everybody: a hand coming near in passing does not open it (VR), a touch does.
+                .opensByTouch()
                 .reach(4.5)
                 // In a battle Cobblemon keeps the PC shut: nothing to show.
                 .openWhen((player, pos, state) -> !player.isShiftKeyDown() && CobblemonClient.INSTANCE.getBattle() == null)

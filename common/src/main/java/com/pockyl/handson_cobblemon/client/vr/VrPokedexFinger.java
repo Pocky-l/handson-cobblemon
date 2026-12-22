@@ -1,9 +1,7 @@
 package com.pockyl.handson_cobblemon.client.vr;
 
 import com.cobblemon.mod.common.client.gui.pokedex.PokedexGUI;
-import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector2f;
@@ -11,9 +9,7 @@ import org.joml.Vector3f;
 
 import com.pockyl.diegesis.api.client.FingerTouch;
 import com.pockyl.diegesis.api.client.WorldHand;
-import com.pockyl.diegesis.api.client.WorldHands;
 import com.pockyl.handson_cobblemon.client.DisplayLayout;
-import com.pockyl.handson_cobblemon.client.HeldPokedex;
 
 /**
  * The free hand at the open Pokedex (VR): its tip taps and drags on the glass, or, from a little further off, its grip taps
@@ -29,16 +25,6 @@ final class VrPokedexFinger {
     /** For {@link FingerTouch}: a grip that points is a finger a little behind the glass, an open hand one far out in front. */
     private static final float SHUT = -0.01F;
     private static final float OPEN = 1.0F;
-    /** The drawn hand goes under its touch from this near the glass, and is all there at the second (metres). */
-    private static final float UNDER_FROM = 0.11F;
-    private static final float UNDER_AT = 0.025F;
-    /** Past the glass's edges by this much it is drawn where it is, metres. */
-    private static final float UNDER_EDGE = 0.05F;
-    /** The top of the drawn hand stays this far under the touch, metres: about half of what is touched. */
-    private static final float UNDER_GAP = 0.015F;
-    /** The drawn hand takes its place evened out over about this long, and comes back to the real one over the second (seconds). */
-    private static final float PLACE_SMOOTH = 0.015F;
-    private static final float BACK_SMOOTH = 0.05F;
     /** This near the glass the hand is at the device and does nothing else, metres. */
     private static final float NEAR = 0.12F;
 
@@ -54,8 +40,7 @@ final class VrPokedexFinger {
     private boolean near;
     private boolean dragging;
     private Vector2f cursor = DisplayLayout.OFF_SCREEN;
-    /** Of the drawn hand from the real one, metres of the player's, turned as the world is. */
-    private final Vector3f offset = new Vector3f();
+    private final VrUnderTouch under = new VrUnderTouch();
 
     void begin(PokedexGUI screen, InteractionHand by) {
         hand = by;
@@ -174,7 +159,7 @@ final class VrPokedexFinger {
     /** The drawn hand: on the frame it holds, or resting on the glass just under what it touches. */
     private void place(WorldHand first, WorldHand free, Vector3f at, float bend, float wide, float seconds) {
         if (free == null) {
-            offset.zero();
+            under.reset();
             return;
         }
         Vector3f tip = VrPokedex.from(first, free.tip());
@@ -184,25 +169,17 @@ final class VrPokedexFinger {
         if (hold != null) {
             wanted = toWorld(first, hold).sub(tip);
         } else if (at != null) {
-            float share = HeldPokedex.part(1.0F - (at.z - UNDER_AT) / (UNDER_FROM - UNDER_AT), 0.0F, 1.0F)
-                    * (1.0F - Mth.clamp(beside(at, wide) / UNDER_EDGE, 0.0F, 1.0F));
+            float share = VrUnderTouch.share(at.z, beside(at, wide));
             // A hand behind the device that never came through its glass stays there.
             there = share > 0.0F && (at.z > 0.0F || finger.isDown());
             if (there) {
                 Vector3f on = toWorld(first, VrGlass.fold(at.x, at.y, 0.0F, bend, wide));
                 Vector3f out = toWorld(first, VrGlass.fold(at.x, at.y, 1.0F, bend, wide)).sub(on).normalize();
                 Vector3f up = toWorld(first, VrGlass.fold(at.x, at.y - 1.0F, 0.0F, bend, wide)).sub(on).normalize();
-                Vector3f side = new Quaternionf(free.rotation()).transform(new Vector3f(1.0F, 0.0F, 0.0F));
-                Vector3f back = new Quaternionf(free.rotation()).transform(new Vector3f(0.0F, 1.0F, 0.0F));
-                float deep = VrGrip.HALF_ARM * (Math.abs(side.dot(out)) + Math.abs(back.dot(out)));
-                float high = VrGrip.HALF_ARM * (Math.abs(side.dot(up)) + Math.abs(back.dot(up)));
-                wanted.fma(Math.max(-at.z, 0.0F) + deep * share, out).fma(-(high + UNDER_GAP) * share, up);
+                wanted = VrUnderTouch.below(free, at.z, share, out, up);
             }
         }
-        offset.lerp(wanted, 1.0F - (float) Math.exp(-seconds / (there ? PLACE_SMOOTH : BACK_SMOOTH)));
-        if (offset.lengthSquared() > 1.0E-6F) {
-            WorldHands.placeHand(hand, free.position().add(new Vec3(offset).scale(WorldHands.scale())));
-        }
+        under.draw(free, wanted, there, seconds);
     }
 
     /** From the first hand's place to a point of the device's space, metres of the player's, turned as the world is. */

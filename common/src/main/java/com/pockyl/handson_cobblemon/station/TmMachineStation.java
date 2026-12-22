@@ -40,6 +40,8 @@ public final class TmMachineStation {
                 // The machine has a front: the finished disc comes out of it, and the lid's hinge is at its back.
                 .orientation(StationType.Orientation.BLOCK)
                 .reach(4.5)
+                // Opening lifts the lid with its sound and opens a menu: by hand (VR) only a touch does it.
+                .opensByTouch()
                 // The scene draws Cobblemon's machine itself, its lid lifted and its discs moving.
                 .hidesBlock()
                 .schema(StationSchema.builder()

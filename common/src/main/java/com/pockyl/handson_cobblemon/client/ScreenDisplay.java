@@ -23,6 +23,7 @@ import org.lwjgl.opengl.GL30;
 
 import java.util.List;
 
+import com.pockyl.diegesis.api.client.WorldHands;
 import com.pockyl.handson_cobblemon.HandsOnCobblemon;
 
 /**
@@ -33,6 +34,12 @@ import com.pockyl.handson_cobblemon.HandsOnCobblemon;
  * ({@link #clip}).
  */
 public final class ScreenDisplay {
+    /**
+     * Pixels of the texture per GUI pixel while the hands are tracked (VR), where the window says nothing about the eyes. At 50 cm
+     * a GUI pixel takes 5 to 6 pixels of a headset on the PC and the pasture, 12 on the TM Machine's big lid; a power of two keeps
+     * the screens' pixels whole in every smaller level the eyes read them at.
+     */
+    private static final int VR_SCALE = 8;
     private static final float DEPTH = -11000.0F;
     private static final List<ScreenDisplay> ALL = new java.util.concurrent.CopyOnWriteArrayList<>();
     private static ScreenDisplay drawing;
@@ -294,7 +301,7 @@ public final class ScreenDisplay {
     }
 
     private void prepare(Minecraft minecraft) {
-        int wanted = Mth.clamp(Mth.ceil(minecraft.getWindow().getWidth() * share / width), 2, 8);
+        int wanted = WorldHands.isTracking() ? VR_SCALE : Mth.clamp(Mth.ceil(minecraft.getWindow().getWidth() * share / width), 2, 8);
         int textureWidth = width * wanted;
         int textureHeight = height * wanted;
         if (target == null) {

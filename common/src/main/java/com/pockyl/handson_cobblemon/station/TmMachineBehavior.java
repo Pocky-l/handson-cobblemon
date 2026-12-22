@@ -15,6 +15,7 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.Slot;
@@ -29,6 +30,7 @@ import com.pockyl.diegesis.api.client.NodeView;
 import com.pockyl.diegesis.api.client.ScreenOverlay;
 import com.pockyl.diegesis.api.client.StationBehavior;
 import com.pockyl.diegesis.api.client.StationView;
+import com.pockyl.diegesis.api.client.WorldHands;
 import com.pockyl.diegesis.api.event.SceneEvent;
 import com.pockyl.handson_cobblemon.client.TmDisplay;
 
@@ -79,12 +81,15 @@ final class TmMachineBehavior implements StationBehavior {
     /** Where the inventory row sits, as a share of the window from its left and top: laid things fly from there. */
     private static final float ROW_X = 0.82F;
     private static final float ROW_Y = 0.95F;
+    /** By hand (VR) they come from the player, low in their view. */
+    private static final float PLAYER_Y = 0.97F;
     private static final float FLIGHT_SECONDS = 0.35F;
     private static final float FLIGHT_GAP = 0.15F;
     private static final float FLIGHT_ARC = 4.0F;
 
     private final TmMachineModel model = new TmMachineModel();
     private TMMachineScreen screen;
+    private final TmHands hands = new TmHands(() -> screen);
     /** How lit the screen's dark is (1 while the lid stands at the station) and how lit the picture on it is. */
     private float dark;
     private float lit;
@@ -155,11 +160,19 @@ final class TmMachineBehavior implements StationBehavior {
             model.paint(TmMachineModel.Part.DISPENSED, poseStack, buffers, light, view.level(), view.pos(), 1.0F);
             poseStack.popPose();
         }));
+        input(view);
         view.setInventoryFilter(this::usable);
         BlockState state = view.level().getBlockState(view.pos());
         model.use(state);
         hadResult = model.has(TmMachineModel.Part.DISPENSED);
         slide = 1.0F;
+    }
+
+    /** The lid takes the mouse, the glass turned over to the player takes tracked hands (VR). */
+    private static void input(StationView view) {
+        boolean hands = WorldHands.isTracking();
+        view.node("lid").ifPresent(node -> node.setEnabled(!hands));
+        view.node(TmHands.NODE).ifPresent(node -> node.setEnabled(hands));
     }
 
     private float worldAngle(StationView view) {
@@ -170,6 +183,7 @@ final class TmMachineBehavior implements StationBehavior {
 
     @Override
     public void onOpen(StationView view) {
+        input(view);
         shutUntil = -1.0F;
         open = true;
         pictureKept = false;
@@ -214,6 +228,7 @@ final class TmMachineBehavior implements StationBehavior {
 
     @Override
     public void onClose(StationView view) {
+        hands.leave();
         open = false;
         for (Flight flight : flights) {
             view.node(flight.node).ifPresent(node -> {
@@ -249,11 +264,12 @@ final class TmMachineBehavior implements StationBehavior {
         if (screen != null && menu != null && screen.getMenu() == menu) {
             // The station's clicks are not the screen's own: tell it when the stack on the cursor changed, as its own clicks
             // do, so that a TM held there marks the party's slots that can learn it and is taught by a click on one.
-            if (!ItemStack.matches(menu.getCarried(), toldCarried)) {
-                toldCarried = menu.getCarried().copy();
+            ItemStack held = WorldHands.isTracking() ? hands.shown(menu) : menu.getCarried();
+            if (!ItemStack.matches(held, toldCarried)) {
+                toldCarried = held.copy();
                 screen.setHeldMoveItemChanged(true);
             }
-            screen.tick();
+            TmHands.tick(screen, menu, held);
         }
         if (menu == null || !working(view)) {
             return;
@@ -300,7 +316,11 @@ final class TmMachineBehavior implements StationBehavior {
         } else if (!open) {
             lit = Math.min(lit, dark);
         }
-        point(view);
+        if (WorldHands.isTracking()) {
+            touch(view, dt);
+        } else {
+            point(view);
+        }
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -384,12 +404,25 @@ final class TmMachineBehavior implements StationBehavior {
         TmDisplay.pointAt(pointX, pointY);
     }
 
+    /** Where a finger is on the display this frame, by the glass turned over to the player: the same x, z the other way round. */
+    private void touch(StationView view, float dt) {
+        Vector3f at = screen == null || !TmDisplay.ready() ? null : view.pointerOn(TmHands.NODE, 0.0F).orElse(null);
+        double[] on = hands.frame(view, at == null ? null : hands.onPicture(at.x, at.z), dt);
+        pointX = on == null ? -1.0 : on[0];
+        pointY = on == null ? -1.0 : on[1];
+        TmDisplay.pointAt(pointX, pointY);
+    }
+
     private boolean onDisplay() {
         return screen != null && pointX >= 0.0;
     }
 
     @Override
     public void onEvent(StationView view, SceneEvent event) {
+        if (event instanceof SceneEvent.Stroke stroke && stroke.node().equals(TmHands.NODE)) {
+            hands.stroke(stroke.phase());
+            return;
+        }
         if (!(event instanceof SceneEvent.Stroke stroke) || !stroke.node().equals("lid") || screen == null) {
             return;
         }
@@ -446,7 +479,22 @@ final class TmMachineBehavior implements StationBehavior {
         return true;
     }
 
+    /** The headset's keyboard was put away: the search is typed, the machine stays open. */
+    @Override
+    public void onTypingEnd(StationView view) {
+        hands.typingEnded();
+    }
+
+    @Override
+    public boolean onHandLetGo(StationView view, InteractionHand hand, ItemStack stack) {
+        return hands.letGo(view, hand, stack);
+    }
+
     private boolean searching() {
+        return searching(screen);
+    }
+
+    static boolean searching(TMMachineScreen screen) {
         if (screen == null) {
             return false;
         }
@@ -463,12 +511,16 @@ final class TmMachineBehavior implements StationBehavior {
 
     @Override
     public boolean onItemClick(StationView view, String node, ItemStack stack, int button, boolean shift) {
+        if (hands.teachCarried()) {
+            return true;
+        }
         TMMachineMenu menu = menu(view);
-        boolean machine = node.equals("lid") || node.equals("blank") || node.startsWith("ingredient_");
+        boolean onGlass = node.equals("lid") || node.equals(TmHands.NODE);
+        boolean machine = onGlass || node.equals("blank") || node.startsWith("ingredient_");
         if (!machine || menu == null || stack.isEmpty()) {
             return false;
         }
-        if (node.equals("lid") && onDisplay() && TmDisplay.onParty(pointX, pointY)) {
+        if (onGlass && onDisplay() && TmDisplay.onParty(pointX, pointY)) {
             // A party slot of the screen: a TM on the cursor is taught there, as the screen teaches it.
             screen.mouseClicked(pointX, pointY, button);
             screen.mouseReleased(pointX, pointY, button);
@@ -477,7 +529,7 @@ final class TmMachineBehavior implements StationBehavior {
         int target = placeFor(menu, stack);
         if (target < 0) {
             // Nothing on the lid moves for a stack the machine has no place for (the screen is read there); a place shakes.
-            if (!node.equals("lid")) {
+            if (!onGlass) {
                 view.node(node).ifPresent(n -> n.shake(0.3F, 0.25F));
             }
             return true;
@@ -583,7 +635,9 @@ final class TmMachineBehavior implements StationBehavior {
         view.node(name).ifPresent(node -> {
             // The place itself, not where the node is now (it may still be on its way).
             Vector3f from = new Vector3f(node.definition().transform().pos());
-            Optional<Vector3f> row = view.screenOn(ROW_X, ROW_Y, from.y);
+            // By hand (VR) there is no row: what the machine takes from the inventory comes from the player before it.
+            boolean byHand = WorldHands.isTracking();
+            Optional<Vector3f> row = view.screenOn(byHand ? 0.5F : ROW_X, byHand ? PLAYER_Y : ROW_Y, from.y);
             if (row.isEmpty()) {
                 inserted(view, target);
                 return;
@@ -683,7 +737,7 @@ final class TmMachineBehavior implements StationBehavior {
         return false;
     }
 
-    private static int inventorySlot(TMMachineMenu menu, int inventory) {
+    static int inventorySlot(TMMachineMenu menu, int inventory) {
         for (int i = 0; i < TmMachineStation.MENU_RESULT; i++) {
             Slot slot = menu.getSlot(i);
             if (slot.container instanceof Inventory && slot.getContainerSlot() == inventory) {

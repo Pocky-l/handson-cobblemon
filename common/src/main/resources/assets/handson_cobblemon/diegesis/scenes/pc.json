@@ -6,7 +6,7 @@
   "clear_view": {"blocks": false},
   "interface": {"hide_player": true, "inventory_panel": false, "hover_outline": false},
   "nodes": [
-    {"id": "monitor", "pos": [8, 23.5, 5.95], "rotation": [-90, 0, 0], "strokes": true,
-      "collider": {"from": [-6, -0.5, -5.5], "to": [6, 0.5, 5.5]}}
+    {"id": "monitor", "pos": [8, 23.5, 5.95], "rotation": [-90, 0, 0], "strokes": true, "touch_screen": true,
+      "collider": {"from": [-6, -0.5, -5.5], "to": [6, 0.02, 5.5]}}
   ]
 }

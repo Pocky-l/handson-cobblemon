@@ -17,6 +17,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector2f;
 import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
 
@@ -24,9 +25,12 @@ import java.util.Optional;
 
 import com.pockyl.diegesis.api.client.StationBehavior;
 import com.pockyl.diegesis.api.client.StationView;
+import com.pockyl.diegesis.api.client.WorldHands;
 import com.pockyl.diegesis.api.event.SceneEvent;
 import com.pockyl.handson_cobblemon.client.PastureDisplay;
 import com.pockyl.handson_cobblemon.client.pc.PcTube;
+import com.pockyl.handson_cobblemon.client.vr.VrDisplay;
+import com.pockyl.handson_cobblemon.client.vr.VrScreen;
 
 /**
  * The pasture at its station: the small monitor's tube comes on, and the use goes to the server as Cobblemon's own (it links
@@ -64,6 +68,21 @@ public final class PastureBehavior implements StationBehavior {
     /** The station showing a pasture screen, at most one. */
     private static PastureBehavior shown;
 
+    /** By hand a touch this near a small thing counts for it, GUI pixels: 1 cm on the glass, 0.625 of a block wide. */
+    private static final float FINGER_HELP = 6.0F;
+
+    private final VrDisplay finger = new VrDisplay(new VrDisplay.Face("monitor", -GLASS_HALF_WIDTH, -SCREEN_HALF_HEIGHT,
+            GLASS_HALF_WIDTH, SCREEN_HALF_HEIGHT, SCREEN_Y, 1.0F), FINGER_HELP, new VrScreen(new VrScreen.Host() {
+                @Override
+                public Screen screen() {
+                    return leaving || ended ? null : gui;
+                }
+
+                @Override
+                public void forward(Runnable call) {
+                    PastureBehavior.this.forward(call);
+                }
+            }));
     private PcTube tube;
     private PCGUI gui;
     private Screen picture;
@@ -182,7 +201,7 @@ public final class PastureBehavior implements StationBehavior {
         if (leaveAsked) {
             leaveAsked = false;
             if (!leaving) {
-                PcBehavior.leave();
+                PcBehavior.leave(view);
             }
             return;
         }
@@ -193,25 +212,26 @@ public final class PastureBehavior implements StationBehavior {
         Player player = Minecraft.getInstance().player;
         if (!leaving && player != null && pos != null
                 && player.getEyePosition().distanceToSqr(Vec3.atCenterOf(pos.above())) > LEAVE_DISTANCE * LEAVE_DISTANCE) {
-            PcBehavior.leave();
+            PcBehavior.leave(view);
             return;
         }
         if (waiting == this && !leaving && System.nanoTime() - askedAt > WAIT_NANOS) {
             // The server answered the station's use without a pasture screen.
             waiting = null;
-            PcBehavior.leave();
+            PcBehavior.leave(view);
         }
     }
 
     @Override
     public void frame(StationView view, float dt) {
         age += dt;
-        point(view);
+        point(view, dt);
     }
 
     @Override
     public void onClose(StationView view) {
         // A screen still on its way stays awaited (WAIT_NANOS) and is ended as it comes (receive).
+        finger.leave();
         leaving = true;
         stroking = false;
         if (gui != null && !ended) {
@@ -278,7 +298,7 @@ public final class PastureBehavior implements StationBehavior {
     }
 
     /** Where the cursor is on the picture this frame, GUI pixels, or off it. */
-    private void point(StationView view) {
+    private void point(StationView view, float dt) {
         pointX = -1.0;
         pointY = -1.0;
         if (picture != null && !leaving) {
@@ -291,6 +311,11 @@ public final class PastureBehavior implements StationBehavior {
                     pointY = sy;
                 }
             }
+        }
+        if (WorldHands.isTracking()) {
+            Vector2f cursor = finger.frame(view, onScreen() ? new Vector2f((float) pointX, (float) pointY) : null, dt);
+            PastureDisplay.pointAt(cursor == null ? -1.0 : cursor.x, cursor == null ? -1.0 : cursor.y);
+            return;
         }
         PastureDisplay.pointAt(pointX, pointY);
     }
@@ -307,6 +332,10 @@ public final class PastureBehavior implements StationBehavior {
     @Override
     public void onEvent(StationView view, SceneEvent event) {
         if (!(event instanceof SceneEvent.Stroke stroke) || !stroke.node().equals("monitor") || gui == null || leaving || ended) {
+            return;
+        }
+        if (WorldHands.isTracking()) {
+            finger.stroke(stroke.phase());
             return;
         }
         PCGUI screen = gui;
@@ -380,6 +409,12 @@ public final class PastureBehavior implements StationBehavior {
         }
         forward(() -> screen.charTyped(character, modifiers));
         return true;
+    }
+
+    /** The headset's keyboard was put away: the box name or the search is typed, the pasture stays open. */
+    @Override
+    public void onTypingEnd(StationView view) {
+        finger.typingEnded();
     }
 
     private static boolean typing(PCGUI screen) {

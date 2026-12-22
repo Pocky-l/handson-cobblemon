@@ -1,6 +1,6 @@
 {
   "$schema": "https://raw.githubusercontent.com/Pocky-l/diegesis/main/docs/schema/scene.schema.json",
-  "$comment": "Cobblemon's TM Machine, drawn from Cobblemon's own model cut into parts by code (TmMachineModel): body on machine, the glass lid on lid (origin the hinge at the body's back top edge, (8, 5, 16); code lifts it from the world's angle to the station's), the disc on blank's node (turned while it burns), the finished disc on result's node (slid out of the front when it is made; its collider fits that disc, or the output's own box would rise into the clicks on the lid's lower party row). Inside the lid, over the whole glass, Cobblemon's TM Machine screen is drawn whole but for its inventory grid, the party's slots under it (TmDisplay): lid takes strokes, wheel and keys and passes them to that screen. The blank disc lies on the reader, the three ingredients in the tray's front strip in the menu's order from the camera's left (+X). The camera looks at the lifted lid square on, as at a screen, 15 degrees down (the lid stands at 105, TmMachineBehavior.STATION_ANGLE): the lid's top a little under the frame's top, the finished disc (tipped down 30 degrees out of its slot, its face to the camera, TmMachineBehavior.TIP) a little over its bottom. The inventory row is the family's compact row at the bottom, right of the middle so that it never covers the finished disc; laid things fly from it (TmMachineBehavior.ROW_X).",
+  "$comment": "Cobblemon's TM Machine, drawn from Cobblemon's own model cut into parts by code (TmMachineModel): body on machine, the glass lid on lid (origin the hinge at the body's back top edge, (8, 5, 16); code lifts it from the world's angle to the station's), the disc on blank's node (turned while it burns), the finished disc on result's node (slid out of the front when it is made; its collider fits that disc, or the output's own box would rise into the clicks on the lid's lower party row). Inside the lid, over the whole glass, Cobblemon's TM Machine screen is drawn whole but for its inventory grid, the party's slots under it (TmDisplay): lid takes strokes, wheel and keys and passes them to that screen; glass is that picture for tracked hands (VR): lifted, the lid shows the player its underside, so glass is turned over, its up to the player, and only one of the two takes input at a time. The blank disc lies on the reader, the three ingredients in the tray's front strip in the menu's order from the camera's left (+X). The camera looks at the lifted lid square on, as at a screen, 15 degrees down (the lid stands at 105, TmMachineBehavior.STATION_ANGLE): the lid's top a little under the frame's top, the finished disc (tipped down 30 degrees out of its slot, its face to the camera, TmMachineBehavior.TIP) a little over its bottom. The inventory row is the family's compact row at the bottom, right of the middle so that it never covers the finished disc; laid things fly from it (TmMachineBehavior.ROW_X).",
   "work_plane": 6,
   "idle_visible": false,
   "camera": {"position": [8, 24.68, -51.77], "target": [8, 6.3, 16.81], "fov": 25},
@@ -9,7 +9,11 @@
     "slot_color": "#8C1E140C", "carry_size": 3.4},
   "nodes": [
     {"id": "machine", "pos": [0, 0, 0], "pickable": false},
-    {"id": "lid", "pos": [8, 5, 16], "strokes": true, "collider": {"from": [-8, -0.2, -16], "to": [8, 1.2, 0]}},
+    {"id": "lid", "pos": [8, 5, 16], "strokes": true, "collider": {"from": [-8, -0.2, -16], "to": [8, 1.2, 0]},
+      "children": [
+        {"id": "glass", "pos": [0, 0.96, 0], "rotation": [180, 0, 0], "strokes": true, "touch_screen": true,
+          "collider": {"from": [-7, -0.5, 1], "to": [7, 0, 15]}}
+      ]},
     {"id": "blank", "pos": [8, 5.5, 8], "slot": {"slot": "blank", "display": "hidden", "size": 8, "counts": "never",
       "highlight": false, "idle_highlight": 0, "ghost": ["cobblemon:blank_tm"]}},
     {"id": "ingredient_0", "pos": [12, 5.1, 2.5], "slot": {"slot": "ingredient[0]", "size": 3.4, "counts": "always", "idle_highlight": 0.55}},

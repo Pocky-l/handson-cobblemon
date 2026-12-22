@@ -100,6 +100,12 @@ public final class PcDesktop extends Screen {
         }
     }
 
+    /** What a finger is on that is no {@link Control}: the start button, the title bar a window is moved by. */
+    private static final Object START = new Object();
+    private static final Object TITLE_BAR = new Object();
+    /** The title bar's end beside its small buttons belongs to them, for a finger (GUI pixels). */
+    private static final int TITLE_END = 5;
+
     /** A rectangle flying between a window and its button or icon, as old desktops showed a window opening or going down. */
     private record Zoom(int[] from, int[] to, double start) {
     }
@@ -128,6 +134,8 @@ public final class PcDesktop extends Screen {
     private Control pressed;
     private PcWindow pressedIn;
     private PcWindow dragging;
+    /** Worked by a finger (VR) and not by the mouse. */
+    private boolean finger;
     private double dragFromX;
     private double dragFromY;
     private int dragWindowX;
@@ -399,7 +407,7 @@ public final class PcDesktop extends Screen {
         Kind icon = iconAt(x, y);
         if (icon != null && button == 0) {
             double at = now();
-            if (icon == lastClicked && at - lastClickAt < DOUBLE_CLICK) {
+            if (finger || icon == lastClicked && at - lastClickAt < DOUBLE_CLICK) {
                 lastClicked = null;
                 click();
                 open(icon, iconBox(icon));
@@ -534,6 +542,80 @@ public final class PcDesktop extends Screen {
                 menuOpen = false;
                 host.turnOff();
             }
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // By a finger (VR)
+    // ---------------------------------------------------------------------------------------------------------------
+
+    /** Said before each touch: a finger opens an icon with one tap and carries a Pokemon in one go. */
+    public void byFinger(boolean now) {
+        finger = now;
+        for (PcWindow window : windows) {
+            window.app.byFinger(now);
+        }
+    }
+
+    /** What a press there would do something to, equal while it is the same thing; null for nothing. */
+    public Object thingAt(double x, double y) {
+        if (saver.active()) {
+            return null;
+        }
+        if (menuOpen) {
+            return menuControlAt(x, y);
+        }
+        if (y >= TASKBAR_TOP) {
+            return x >= 0 && x < START_WIDTH && y < HEIGHT ? START : y < HEIGHT ? controlAt(x, y) : null;
+        }
+        PcWindow window = windowAt(x, y);
+        if (window == null) {
+            return iconAt(x, y);
+        }
+        return switch (window.partAt(x, y)) {
+            case CONTENT -> window.app.thingAt(x - window.x, y - window.y);
+            case TITLE -> x < window.minimizeX() - TITLE_END ? TITLE_BAR : null;
+            case CLOSE, MINIMIZE -> controlAt(x, y);
+            default -> null;
+        };
+    }
+
+    /** The window whose content is there, the screen saver off and the start menu shut; or null. */
+    private PcWindow contentAt(double x, double y) {
+        PcWindow window = saver.active() || menuOpen || y >= TASKBAR_TOP ? null : windowAt(x, y);
+        return window != null && window.partAt(x, y) == PcWindow.Part.CONTENT ? window : null;
+    }
+
+    /** Whether a finger drawn over that place moves a page or a list. */
+    public boolean scrollsAt(double x, double y) {
+        PcWindow window = contentAt(x, y);
+        return window != null && !(buddy != null && buddy.isAt(x, y)) && window.app.scrollsAt(x - window.x, y - window.y);
+    }
+
+    public void scrollBy(double x, double y, double pixels) {
+        PcWindow window = contentAt(x, y);
+        if (window != null) {
+            lastInput = now();
+            window.app.scrollBy(x - window.x, y - window.y, pixels);
+        }
+    }
+
+    /** Whether a Pokemon of Cobblemon's PC is on the cursor. */
+    public boolean carries() {
+        PCGUI gui = storage();
+        return gui != null && gui.getStorage().getGrabbedSlot() != null;
+    }
+
+    public boolean typesAt(double x, double y) {
+        PcWindow window = contentAt(x, y);
+        return window != null && window == focused() && window.app.typesAt(x - window.x, y - window.y);
+    }
+
+    /** The text box typed into lets go and keeps its text. */
+    public void stopTyping() {
+        PcWindow window = focused();
+        if (window != null && window.app.typing()) {
+            window.app.stopTyping();
         }
     }
 

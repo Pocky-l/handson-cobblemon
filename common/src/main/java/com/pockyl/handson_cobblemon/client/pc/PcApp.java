@@ -47,6 +47,36 @@ public interface PcApp {
     default void charTyped(char character, int modifiers) {
     }
 
+    /**
+     * What a click at a place would do something to, equal while it is the same thing; null for nothing. For a finger (VR), which
+     * feels what it comes over and is helped onto small things.
+     */
+    default Object thingAt(double x, double y) {
+        return null;
+    }
+
+    /** Whether a finger drawn over that place moves what lies there, as the wheel would. */
+    default boolean scrollsAt(double x, double y) {
+        return false;
+    }
+
+    /** What lies there moves up by so many pixels, at once. */
+    default void scrollBy(double x, double y, double pixels) {
+    }
+
+    /** The application is worked by a finger from now on, or by the mouse. */
+    default void byFinger(boolean finger) {
+    }
+
+    /** True when the place is on the text box typed into. */
+    default boolean typesAt(double x, double y) {
+        return false;
+    }
+
+    /** The typing is over by another way than a key: the text box lets go and keeps its text. */
+    default void stopTyping() {
+    }
+
     /** True while a text box of the application is typed into: every key is then the application's. */
     default boolean typing() {
         return false;

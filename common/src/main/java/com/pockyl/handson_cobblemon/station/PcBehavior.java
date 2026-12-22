@@ -14,17 +14,22 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector2f;
 import org.joml.Vector3f;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.Optional;
+import java.util.function.Consumer;
 
 import com.pockyl.diegesis.api.client.DiegesisClient;
 import com.pockyl.diegesis.api.client.StationBehavior;
 import com.pockyl.diegesis.api.client.StationView;
+import com.pockyl.diegesis.api.client.WorldHands;
 import com.pockyl.diegesis.api.event.SceneEvent;
 import com.pockyl.handson_cobblemon.client.PcDisplay;
 import com.pockyl.handson_cobblemon.client.pc.PcDesktop;
 import com.pockyl.handson_cobblemon.client.pc.PcTube;
+import com.pockyl.handson_cobblemon.client.vr.VrDisplay;
 
 /**
  * The PC at its station: the monitor's tube comes on with an old desktop on it, and the use goes to the server as
@@ -40,6 +45,8 @@ public final class PcBehavior implements StationBehavior, PcDesktop.Host {
     /** The desktop across the glass's whole width; its shape (360 x 330) is the glass's 12 x 11, so it fills it. */
     private static final float SCREEN_HALF_HEIGHT = GLASS_HALF_WIDTH * PcDisplay.HEIGHT / PcDisplay.WIDTH;
     private static final float SCREEN_Y = 0.02F;
+    /** By hand a touch this near a small thing counts for it, GUI pixels: 1 cm on the glass, 0.75 of a block wide. */
+    private static final float FINGER_HELP = 5.0F;
     /** Cobblemon's PC texture (64 x 64) and the switched-off glass on it: the monitor's front, 12 x 11 pixels. */
     private static final ResourceLocation GLASS = ResourceLocation.fromNamespaceAndPath("cobblemon",
             "textures/block/functional/pc.png");
@@ -56,7 +63,10 @@ public final class PcBehavior implements StationBehavior, PcDesktop.Host {
     private static PcBehavior forwarding;
 
     private final PcTube tube = new PcTube(GLASS_HALF_WIDTH, SCREEN_HALF_HEIGHT, GLASS, GLASS_UV);
+    private final VrDisplay finger = new VrDisplay(new VrDisplay.Face("monitor", -GLASS_HALF_WIDTH, -GLASS_HALF_HEIGHT,
+            GLASS_HALF_WIDTH, GLASS_HALF_HEIGHT, SCREEN_Y, 1.0F), FINGER_HELP, new Glass());
     private PcDesktop desktop;
+    private StationView station;
     private BlockPos pos;
     private float age;
     private float onAt = -1.0F;
@@ -102,6 +112,7 @@ public final class PcBehavior implements StationBehavior, PcDesktop.Host {
         stroking = false;
         offAt = -1.0F;
         onAt = age;
+        station = view;
         pos = view.pos();
         desktop = PcDisplay.show(new PcDesktop(this));
         requestStorage();
@@ -120,7 +131,7 @@ public final class PcBehavior implements StationBehavior, PcDesktop.Host {
 
     @Override
     public void turnOff() {
-        leave();
+        leave(station);
     }
 
     /** The block's use as vanilla sends it, on the monitor's side: the station's own open kept it from going out. */
@@ -160,7 +171,7 @@ public final class PcBehavior implements StationBehavior, PcDesktop.Host {
             }
             if (!served) {
                 // The server answered the station's first use without a PC screen.
-                leave();
+                leave(view);
             } else if (desktop != null) {
                 desktop.storageFailed();
             }
@@ -170,7 +181,7 @@ public final class PcBehavior implements StationBehavior, PcDesktop.Host {
     @Override
     public void frame(StationView view, float dt) {
         age += dt;
-        point(view);
+        point(view, dt);
     }
 
     @Override
@@ -178,6 +189,7 @@ public final class PcBehavior implements StationBehavior, PcDesktop.Host {
         // A screen still on its way stays awaited (WAIT_NANOS) and is ended as it comes (receive).
         leaving = true;
         stroking = false;
+        finger.leave();
         if (desktop != null) {
             forward(desktop::shutDown);
         }
@@ -206,11 +218,13 @@ public final class PcBehavior implements StationBehavior, PcDesktop.Host {
         forwarding = null;
     }
 
-    /** Leaves the station as its Escape would. */
-    static void leave() {
+    /** Leaves the station as its Escape would; worked by tracked hands (VR) it has no screen to close. */
+    static void leave(StationView view) {
         Screen current = Minecraft.getInstance().screen;
         if (DiegesisClient.isStationScreen(current)) {
             current.onClose();
+        } else if (WorldHands.isTracking()) {
+            view.leave();
         }
     }
 
@@ -238,7 +252,7 @@ public final class PcBehavior implements StationBehavior, PcDesktop.Host {
     }
 
     /** Where the cursor is on the desktop this frame, GUI pixels, or off it. */
-    private void point(StationView view) {
+    private void point(StationView view, float dt) {
         pointX = -1.0;
         pointY = -1.0;
         if (desktop != null && !leaving) {
@@ -251,6 +265,12 @@ public final class PcBehavior implements StationBehavior, PcDesktop.Host {
                     pointY = sy;
                 }
             }
+        }
+        if (WorldHands.isTracking() && desktop != null) {
+            desktop.byFinger(true);
+            Vector2f cursor = finger.frame(view, onScreen() ? new Vector2f((float) pointX, (float) pointY) : null, dt);
+            PcDisplay.pointAt(cursor == null ? -1.0 : cursor.x, cursor == null ? -1.0 : cursor.y);
+            return;
         }
         PcDisplay.pointAt(pointX, pointY);
     }
@@ -267,6 +287,10 @@ public final class PcBehavior implements StationBehavior, PcDesktop.Host {
     @Override
     public void onEvent(StationView view, SceneEvent event) {
         if (!(event instanceof SceneEvent.Stroke stroke) || !stroke.node().equals("monitor") || desktop == null || leaving) {
+            return;
+        }
+        if (WorldHands.isTracking()) {
+            finger.stroke(stroke.phase());
             return;
         }
         PcDesktop shown = desktop;
@@ -315,6 +339,78 @@ public final class PcBehavior implements StationBehavior, PcDesktop.Host {
             return true;
         }
         return false;
+    }
+
+    /** The headset's keyboard was put away: the box name, the search or the address is typed, nothing closes. */
+    @Override
+    public void onTypingEnd(StationView view) {
+        finger.typingEnded();
+    }
+
+    /** The desktop under a finger (VR). */
+    private final class Glass implements VrDisplay.Surface {
+        private static final int LEFT = GLFW.GLFW_MOUSE_BUTTON_LEFT;
+        private float touchX;
+        private float touchY;
+
+        private void call(Consumer<PcDesktop> work) {
+            PcDesktop shown = desktop;
+            if (shown != null && !leaving) {
+                forward(() -> work.accept(shown));
+            }
+        }
+
+        @Override
+        public Object at(float x, float y) {
+            return desktop == null || x < 0.0F || y < 0.0F ? null : desktop.thingAt(x, y);
+        }
+
+        @Override
+        public boolean scrolls(float x, float y) {
+            touchX = x;
+            touchY = y;
+            return desktop != null && desktop.scrollsAt(x, y);
+        }
+
+        @Override
+        public void scroll(float pixels) {
+            call(shown -> shown.scrollBy(touchX, touchY, pixels));
+        }
+
+        @Override
+        public void press(float x, float y) {
+            call(shown -> shown.press(x, y, LEFT));
+        }
+
+        @Override
+        public void drag(float x, float y, float movedX, float movedY) {
+            call(shown -> shown.drag(x, y, LEFT, movedX, movedY));
+        }
+
+        @Override
+        public void release(float x, float y) {
+            call(shown -> shown.release(x, y, LEFT));
+        }
+
+        @Override
+        public boolean carries() {
+            return desktop != null && desktop.carries();
+        }
+
+        @Override
+        public boolean typing() {
+            return desktop != null && !leaving && desktop.typing();
+        }
+
+        @Override
+        public boolean typesAt(float x, float y) {
+            return desktop != null && desktop.typesAt(x, y);
+        }
+
+        @Override
+        public void stopTyping() {
+            call(PcDesktop::stopTyping);
+        }
     }
 
     /**

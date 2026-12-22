@@ -1,20 +1,26 @@
 package com.pockyl.handson_cobblemon.client.pc;
 
+import com.cobblemon.mod.common.CobblemonSounds;
 import com.cobblemon.mod.common.client.gui.pc.PCGUI;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractSelectionList;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
+import com.pockyl.handson_cobblemon.client.vr.VrCarry;
+import com.pockyl.handson_cobblemon.client.vr.VrScreen;
+import com.pockyl.handson_cobblemon.client.vr.VrWidgets;
+
 /**
  * Cobblemon's own PC screen as an application: laid out at its own size, so it stands at the window's content corner, and
  * given every click, drag, wheel turn and key of its window. Closing its window is Cobblemon's Escape (markings saved, the
  * PC's off sound, the link dropped); the screen then closes itself and the desktop lets the window go.
  */
-final class StorageApp implements PcApp {
+final class StorageApp implements PcApp, VrCarry.Places {
     static final int WIDTH = 349;
     static final int HEIGHT = 205;
     private static final Component TITLE = Component.translatable("handson_cobblemon.station.pc.window");
@@ -23,6 +29,9 @@ final class StorageApp implements PcApp {
     private static final int ADDON_MARGIN = 4;
 
     final PCGUI gui;
+    /** By a finger (VR) a Pokemon is also carried in one go, from the press to the lift. */
+    private final VrCarry carry = new VrCarry(this);
+    private boolean finger;
     private int width = WIDTH;
     private int height = HEIGHT;
 
@@ -83,7 +92,11 @@ final class StorageApp implements PcApp {
 
     @Override
     public void mouseClicked(double x, double y, int button) {
-        gui.mouseClicked(x, y, button);
+        if (finger) {
+            carry.press((float) x, (float) y);
+        } else {
+            gui.mouseClicked(x, y, button);
+        }
     }
 
     @Override
@@ -93,7 +106,55 @@ final class StorageApp implements PcApp {
 
     @Override
     public void mouseReleased(double x, double y, int button) {
+        if (finger) {
+            carry.release((float) x, (float) y);
+        }
         gui.mouseReleased(x, y, button);
+    }
+
+    @Override
+    public void byFinger(boolean now) {
+        finger = now;
+    }
+
+    @Override
+    public Object thingAt(double x, double y) {
+        return VrWidgets.thingAt(gui.children(), x, y);
+    }
+
+    @Override
+    public boolean scrollsAt(double x, double y) {
+        return VrWidgets.listAt(gui.children(), x, y) != null;
+    }
+
+    @Override
+    public void scrollBy(double x, double y, double pixels) {
+        AbstractSelectionList<?> list = VrWidgets.listAt(gui.children(), x, y);
+        if (list != null) {
+            list.setScrollAmount(list.getScrollAmount() + pixels);
+        }
+    }
+
+    @Override
+    public boolean carries() {
+        return gui.getStorage().getGrabbedSlot() != null;
+    }
+
+    @Override
+    public boolean isThing(float x, float y) {
+        return thingAt(x, y) != null;
+    }
+
+    @Override
+    public void click(float x, float y) {
+        gui.mouseClicked(x, y, GLFW.GLFW_MOUSE_BUTTON_LEFT);
+    }
+
+    /** Cobblemon has told the server nothing yet: only its own picture puts the Pokemon back. */
+    @Override
+    public void putBack() {
+        gui.playSound(CobblemonSounds.PC_DROP);
+        gui.getStorage().resetSelected();
     }
 
     @Override
@@ -114,6 +175,16 @@ final class StorageApp implements PcApp {
     @Override
     public boolean typing() {
         return gui.getFocused() instanceof EditBox box && box.isFocused();
+    }
+
+    @Override
+    public boolean typesAt(double x, double y) {
+        return typing() && gui.getFocused().isMouseOver(x, y);
+    }
+
+    @Override
+    public void stopTyping() {
+        VrScreen.letGo(gui);
     }
 
     /** The arrows turn the boxes, as on Cobblemon's screen. */

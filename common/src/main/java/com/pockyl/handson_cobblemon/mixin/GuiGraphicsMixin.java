@@ -46,7 +46,7 @@ abstract class GuiGraphicsMixin implements TmDisplay.TooltipDrawing {
     @Inject(method = "renderTooltipInternal", at = @At("HEAD"), cancellable = true)
     private void handson_cobblemon$keepTmTooltip(Font font, List<ClientTooltipComponent> components, int mouseX, int mouseY,
                                                  ClientTooltipPositioner positioner, CallbackInfo ci) {
-        if (TmDisplay.drawing() && !components.isEmpty()) {
+        if (TmDisplay.keepsTooltips() && !components.isEmpty()) {
             TmDisplay.keepTooltip(font, components, positioner);
             ci.cancel();
         }

@@ -61,6 +61,15 @@ final class WikiApp implements PcApp {
     private static final int PAGE_UP = 12;
     private static final int PAGE_DOWN = 13;
     private static final int THUMB = 14;
+    /** What a finger is on: the address field, a button of the window, a link of the page. */
+    private static final Object FIELD = new Object();
+
+    private record Button(int id) {
+    }
+
+    private record Link(int target) {
+    }
+
     private static final Component WIKI = Component.translatable("handson_cobblemon.station.pc.app.wiki");
 
     /** Places the player went to, kept while the game runs, for the links' visited colour. */
@@ -100,6 +109,7 @@ final class WikiApp implements PcApp {
     private double noteUntil;
     private int mouseX = -1000;
     private int mouseY = -1000;
+    private boolean finger;
 
     WikiApp() {
         address = new WikiField(font, FIELD_X + 3, 7, FIELD_RIGHT - FIELD_X - 6);
@@ -508,6 +518,35 @@ final class WikiApp implements PcApp {
     }
 
     @Override
+    public void byFinger(boolean now) {
+        finger = now;
+    }
+
+    @Override
+    public Object thingAt(double x, double y) {
+        if (inField(x, y)) {
+            return FIELD;
+        }
+        int id = buttonAt(x, y);
+        if (id >= 0) {
+            return enabled(id) && (id < UP || maxScroll() > 0.0) ? new Button(id) : null;
+        }
+        WikiLayout.Area area = layout != null && inView(x, y) ? areaAt(layout.links, x, y) : null;
+        return area == null ? null : new Link(area.target);
+    }
+
+    @Override
+    public boolean scrollsAt(double x, double y) {
+        return inView(x, y) && maxScroll() > 0.0;
+    }
+
+    @Override
+    public void scrollBy(double x, double y, double pixels) {
+        scrollBy(pixels);
+        scroll = target;
+    }
+
+    @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (address.focused()) {
             switch (keyCode) {
@@ -559,6 +598,17 @@ final class WikiApp implements PcApp {
     @Override
     public boolean typing() {
         return address.focused();
+    }
+
+    @Override
+    public boolean typesAt(double x, double y) {
+        return address.focused() && inField(x, y);
+    }
+
+    /** The words stay in the field: the button beside it goes there. */
+    @Override
+    public void stopTyping() {
+        address.blur();
     }
 
     @Override
@@ -801,7 +851,8 @@ final class WikiApp implements PcApp {
         int w = font.width(text) + 6;
         int h = 12;
         int tx = Mth.clamp(x + 8, 1, VIEW_RIGHT - w - 1);
-        int ty = y + 14 + h <= VIEW_BOTTOM ? y + 14 : y - h - 4;
+        // Under a cursor; over a finger, whose hand is below it.
+        int ty = y + 14 + h <= VIEW_BOTTOM && (!finger || y - h - 8 < VIEW_TOP) ? y + 14 : y - h - (finger ? 8 : 4);
         graphics.pose().pushPose();
         graphics.pose().translate(0.0F, 0.0F, 200.0F);
         graphics.fill(tx, ty, tx + w, ty + h, 0xFF000000);

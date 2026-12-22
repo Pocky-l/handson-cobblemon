@@ -33,6 +33,8 @@ public final class PastureStation {
                 // The pasture's facing names its back, as the PC's: its monitor faces the placer.
                 .orientation(StationType.Orientation.BLOCK_OPPOSITE)
                 .clientOnly()
+                // As the PC: only a touch opens it by hand (VR).
+                .opensByTouch()
                 .reach(4.5)
                 // Sneaking opens Cobblemon's own screen; in a battle Cobblemon keeps the pasture shut.
                 .openWhen((player, pos, state) -> !player.isShiftKeyDown() && CobblemonClient.INSTANCE.getBattle() == null)

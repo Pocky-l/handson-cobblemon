@@ -118,6 +118,19 @@ final class ShadowsGame extends PcGame {
     }
 
     @Override
+    public Object thingAt(double x, double y) {
+        if (finished) {
+            return isOnAgain(x, y, againX(), againY()) ? AGAIN : null;
+        }
+        for (int i = 0; picked < 0 && i < choices.size(); i++) {
+            if (x >= choiceX(i) && x < choiceX(i) + CHOICE_WIDTH && y >= choiceY(i) && y < choiceY(i) + CHOICE_HEIGHT) {
+                return i;
+            }
+        }
+        return null;
+    }
+
+    @Override
     public void tick() {
         if (!finished && picked >= 0 && now() - pickedAt > NEXT) {
             next();

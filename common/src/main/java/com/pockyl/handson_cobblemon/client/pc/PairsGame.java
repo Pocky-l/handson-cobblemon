@@ -172,6 +172,15 @@ final class PairsGame extends PcGame {
         return TOP + index / COLUMNS * (CARD_HEIGHT + GAP);
     }
 
+    @Override
+    public Object thingAt(double x, double y) {
+        if (finished()) {
+            return isOnAgain(x, y, againX(), againY()) ? AGAIN : null;
+        }
+        int index = cardAt(x, y);
+        return index < 0 || cards.get(index).up && second < 0 ? null : index;
+    }
+
     private int cardAt(double x, double y) {
         for (int i = 0; i < cards.size(); i++) {
             if (x >= cardX(i) && x < cardX(i) + CARD_WIDTH && y >= cardY(i) && y < cardY(i) + CARD_HEIGHT) {

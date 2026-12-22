@@ -12,7 +12,12 @@ import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipComponent
 import net.minecraft.client.gui.screens.inventory.tooltip.ClientTooltipPositioner;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import org.joml.Vector2i;
+
+import com.pockyl.diegesis.api.client.WorldHands;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -69,7 +74,12 @@ public final class TmDisplay {
             TEXTURE_HEIGHT, SHARE);
     private static final Region MAIN = new Region(0, 0, SCREEN_WIDTH, MAIN_HEIGHT, PARTY_LEFT, 0);
 
+    /** By hand (VR) a tooltip is drawn on the glass, this far over the finger and at least so far from the picture's edges. */
+    private static final int TOOLTIP_OVER = 9;
+    private static final int TOOLTIP_MARGIN = 5;
+
     private static Tooltip tooltip;
+    private static boolean tooltipOnGlass;
     /** The widgets other mods added to the shown screen, moved into the texture's own column for them. */
     private static List<AbstractWidget> others = List.of();
 
@@ -142,6 +152,9 @@ public final class TmDisplay {
                     made.setHeldStackMove(held);
                     made.renderHeldMoveInfoTooltip(graphics, PARTY_LEFT + HELD_X - HELD_FROM_X, HELD_Y + HELD_FROM_Y);
                     made.setHeldStackMove(null);
+                }
+                if (WorldHands.isTracking()) {
+                    drawTooltipOnGlass(graphics);
                 }
             }
         });
@@ -267,6 +280,22 @@ public final class TmDisplay {
         return x >= 0.0 && x < PARTY_LEFT;
     }
 
+    /** The machine's own slot at a point of the screen (the blank disc's, an ingredient's, the finished disc's), or null. */
+    public static Slot slotAt(double x, double y) {
+        TMMachineScreen shown = screen();
+        if (shown == null || y >= MAIN_HEIGHT) {
+            return null;
+        }
+        for (Slot slot : shown.getMenu().slots) {
+            // The game's own rule: 16 x 16 and a pixel around. The screen stands at the texture's top.
+            if (!(slot.container instanceof Inventory) && slot.isActive() && x >= PARTY_LEFT + slot.x - 1 && x < PARTY_LEFT + slot.x + 17
+                    && y >= slot.y - 1 && y < slot.y + 17) {
+                return slot;
+            }
+        }
+        return null;
+    }
+
     /** The cursor on the screen in GUI pixels, or off it (any negative). */
     public static void pointAt(double x, double y) {
         DISPLAY.pointAt(x, y);
@@ -286,9 +315,41 @@ public final class TmDisplay {
         return DISPLAY.cursor();
     }
 
-    /** Whether the lid's display is being drawn right now. */
-    public static boolean drawing() {
-        return DISPLAY == ScreenDisplay.drawing();
+    /** Whether the lid's display is being drawn right now, and a tooltip on it is to be kept for later. */
+    public static boolean keepsTooltips() {
+        return DISPLAY == ScreenDisplay.drawing() && !tooltipOnGlass;
+    }
+
+    /** Tracked hands (VR) have no cursor over the scene: the tooltip stands on the glass, over the finger, whole. */
+    private static void drawTooltipOnGlass(GuiGraphics graphics) {
+        Tooltip kept = tooltip;
+        if (kept == null || !(graphics instanceof TooltipDrawing drawing)) {
+            return;
+        }
+        double[] at = DISPLAY.cursor();
+        tooltipOnGlass = true;
+        try {
+            drawing.handson_cobblemon$drawTooltip(kept.font(), kept.components(), (int) at[0], (int) at[1],
+                    (screenWidth, screenHeight, x, y, width, height) -> placeOnGlass(x, y, width, height));
+            graphics.flush();
+        } finally {
+            tooltipOnGlass = false;
+        }
+    }
+
+    /** Over the point, or beside it where there is no room over it; for a party slot at the foot of the screen's own part. */
+    static Vector2i placeOnGlass(int x, int y, int width, int height) {
+        int right = PARTY_LEFT + SCREEN_WIDTH - TOOLTIP_MARGIN - width;
+        int left = PARTY_LEFT + TOOLTIP_MARGIN;
+        if (onParty(x, y)) {
+            return new Vector2i(Math.max(left, (left + right) / 2), MAIN_HEIGHT - TOOLTIP_MARGIN - height);
+        }
+        int over = y - TOOLTIP_OVER - height;
+        if (over >= TOOLTIP_MARGIN) {
+            return new Vector2i(Math.max(left, Math.min(right, x - width / 2)), over);
+        }
+        int beside = x + TOOLTIP_OVER <= right ? x + TOOLTIP_OVER : x - TOOLTIP_OVER - width;
+        return new Vector2i(Math.max(left, Math.min(right, beside)), TOOLTIP_MARGIN);
     }
 
     /** Keeps a tooltip the screen is drawing on the display, to be drawn by the real cursor ({@link #drawTooltip}). */

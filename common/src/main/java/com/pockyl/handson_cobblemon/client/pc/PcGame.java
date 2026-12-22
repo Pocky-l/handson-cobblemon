@@ -101,6 +101,10 @@ abstract class PcGame implements PcApp {
         return false;
     }
 
+    static boolean isOnAgain(double x, double y, int bx, int by) {
+        return x >= bx && x < bx + AGAIN_WIDTH && y >= by && y < by + AGAIN_HEIGHT;
+    }
+
     /** Where the play-again button stands: in the middle under a result. */
     static int againX() {
         return WIDTH / 2 - AGAIN_WIDTH / 2;
