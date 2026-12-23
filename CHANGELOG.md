@@ -6,14 +6,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.1.0] - Unreleased
 ### Added
-- In VR ([Vivecraft](https://www.curseforge.com/minecraft/mc-mods/vivecraft)), played standing, the Pokedex opens in the air before you and stays there: take it with either hand and put it where you like, point at it and press with the trigger, or touch it with a finger. With both hands you pull it bigger.
+- In VR ([Vivecraft](https://www.curseforge.com/minecraft/mc-mods/vivecraft)), played standing, the Pokedex opens in the air before you: either hand carries it, both pull it bigger, and a beam or a finger presses its buttons.
 - In VR you scan Pokemon through a glass pane over the Pokedex in your hand.
 - In VR you stroke a Pokemon with your own hand, and an open palm held out low calls it to you.
 - In VR you hold a berry, medicine, evolution stone or TM out to your own Pokemon and it takes it, without a button.
 - In VR your party's Poke Balls lie in your own hand at the Healing Machine: pass it over the tray to lay them, and hold it there to get them back.
 - In VR you take a Pokemon's Poke Ball off the party panel at your wrist and throw it: the Pokemon comes out where it lands, and one thrown at a wild Pokemon starts the battle.
 - In VR you lift the campfire pot's lid off in your hand, stir the soup with a ladle and dip a bowl, bottle or cup to bring it out full.
-- In VR the PC, the TM Machine, the pasture and the Pokedex on a lectern are worked right on their screens, with a finger or from further off with a beam from your hand, and typing brings up the headset's keyboard.
+- In VR the PC, the TM Machine, the pasture and the Pokedex on a lectern are worked on their screens, with a finger or a beam from your hand, and typing brings up the headset's keyboard.
 - In VR the PC starts by itself when you step up to it and look at it, and shuts down when you walk away.
 - Players around see a VR player's Pokedex, Poke Balls and treats in the hand where it really is, when they and the server have Vivecraft.
 - The options in game have a size for the Pokedex in VR.
