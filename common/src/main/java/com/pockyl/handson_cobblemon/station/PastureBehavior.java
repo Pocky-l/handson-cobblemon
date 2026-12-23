@@ -118,7 +118,7 @@ public final class PastureBehavior implements StationBehavior {
             station.receive(gui);
             return true;
         }
-        return false;
+        return next instanceof PCGUI late && late.getConfiguration() instanceof PasturePCGUIConfiguration && VrStationUse.bringsBack(late);
     }
 
     /**

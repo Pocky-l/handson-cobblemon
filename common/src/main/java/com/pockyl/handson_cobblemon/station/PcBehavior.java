@@ -97,7 +97,8 @@ public final class PcBehavior implements StationBehavior, PcDesktop.Host {
             station.receive(gui);
             return true;
         }
-        return false;
+        // After the pasture's turn (PastureBehavior.onSetScreen), which has its own screens to wait for.
+        return next instanceof PCGUI late && !(late.getConfiguration() instanceof PasturePCGUIConfiguration) && VrStationUse.bringsBack(late);
     }
 
     @Override

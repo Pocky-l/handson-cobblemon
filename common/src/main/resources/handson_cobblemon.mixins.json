@@ -58,6 +58,7 @@
     "touch.TouchMinecraftMixin",
     "touch.TouchPlayerModelMixin",
     "vr.PokedexScannerRendererMixin",
+    "vr.PokedexUseMixin",
     "vr.PokemonScannerMixin",
     "vr.WindowMixin"
   ],

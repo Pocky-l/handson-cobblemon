@@ -21,6 +21,7 @@ public final class LeftWorld {
     /** After each client tick. */
     public static void tick() {
         ClientLevel level = Minecraft.getInstance().level;
+        VrStationUse.tick(level);
         if (level == seen) {
             return;
         }
@@ -33,6 +34,7 @@ public final class LeftWorld {
             PcBehavior.forget();
             LecternBehavior.forget();
             PastureBehavior.forget();
+            VrStationUse.forget();
         }
     }
 }

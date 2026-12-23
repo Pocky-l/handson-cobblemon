@@ -172,6 +172,10 @@ public final class VrDisplay {
                 hand = each;
             }
         }
+        if (!strokes.isDown()) {
+            // One that points from further off works it, whichever is nearer.
+            hand = view.pointerHand(face.node()).orElse(hand);
+        }
         for (InteractionHand each : InteractionHand.values()) {
             // The real one: the drawn one has the last frame's place in it already.
             WorldHand real = WorldHands.hand(each).orElse(null);

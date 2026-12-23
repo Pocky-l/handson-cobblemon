@@ -33,8 +33,8 @@ public final class LecternStation {
                 .opensByTouch()
                 .reach(4.5)
                 // Sneaking takes the Pokedex back, Cobblemon's own; a lectern holding anything else opens nothing.
-                // With the player's own Pokedex open in their hand (VR) it stays shut: both are drawn into one texture.
-                .openWhen((player, pos, state) -> !player.isShiftKeyDown() && !VrPokedex.isShown()
+                // With the player's own Pokedex open in the air (VR) it stays shut: both are drawn into one texture.
+                .openWhen((player, pos, state) -> VrStationUse.isMeant(player) && !VrPokedex.isShown()
                         && LecternBehavior.lying(pos).getItem() instanceof PokedexItem)
                 .register();
         DiegesisClient.registerBehavior(ID, view -> new LecternBehavior());

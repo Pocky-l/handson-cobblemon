@@ -37,7 +37,7 @@ public final class PastureStation {
                 .opensByTouch()
                 .reach(4.5)
                 // Sneaking opens Cobblemon's own screen; in a battle Cobblemon keeps the pasture shut.
-                .openWhen((player, pos, state) -> !player.isShiftKeyDown() && CobblemonClient.INSTANCE.getBattle() == null)
+                .openWhen((player, pos, state) -> VrStationUse.isMeant(player) && CobblemonClient.INSTANCE.getBattle() == null)
                 .register();
         DiegesisClient.registerBehavior(ID, view -> new PastureBehavior());
     }
