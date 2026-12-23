@@ -4,7 +4,7 @@ All notable changes to this mod are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.1.0] - Unreleased
+## [1.1.0] - 2026-12-23
 ### Added
 - In VR ([Vivecraft](https://www.curseforge.com/minecraft/mc-mods/vivecraft)), played standing, the Pokedex opens in the air before you: either hand carries it, both pull it bigger, and a beam or a finger presses its buttons.
 - In VR you scan Pokemon through a glass pane over the Pokedex in your hand.
