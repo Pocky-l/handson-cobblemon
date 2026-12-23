@@ -43,7 +43,7 @@
 <p style="text-align:center"><em>Your hand puts the Poke Balls on the tray and takes them back. Healing takes no longer than before.</em></p>
 
 <h2 style="text-align:center"><span style="color:#e0604a">By hand in VR</span></h2>
-<p style="text-align:center"><em>With <a href="https://www.curseforge.com/minecraft/mc-mods/vivecraft">Vivecraft</a>, playing standing, the Pokedex is in your hand and you tap it with a finger of the other one. The PC, TM Machine, pasture and the Pokedex on a lectern are tapped on their screens too.<br>You stroke a Pokemon with your own hand, and it eats a berry or takes medicine when you hold it out.</em></p>
+<p style="text-align:center"><em>With <a href="https://www.curseforge.com/minecraft/mc-mods/vivecraft">Vivecraft</a>, playing standing, the Pokedex opens in the air: carry it with either hand and press its buttons with a beam or a finger. The PC, TM Machine, pasture and the Pokedex on a lectern are worked on their screens too.<br>You take a Poke Ball off the party panel at your wrist and throw it, and your Pokemon comes out where it lands.<br>You stroke a Pokemon with your own hand, and it eats a berry or takes medicine when you hold it out.</em></p>
 
 <hr>
 
