@@ -16,15 +16,15 @@ import com.pockyl.handson_cobblemon.client.PokedexDisplay;
 import com.pockyl.handson_cobblemon.client.PokedexModel;
 
 /**
- * The Pokedex as tracked hands hold it (VR), closed, on its way and open, with the scanner's pane over it. The VR mod draws only
- * the bare arm.
+ * The closed Pokedex as tracked hands hold it (VR), with the scanner's pane over it; the hand is empty while the device hangs
+ * open in the air ({@link VrPokedexThing}). The VR mod draws only the bare arm.
  */
 final class VrPokedexLook implements HandLook {
     /**
      * How Vivecraft holds this item (its pose for things held as a goat horn, for a controller that points 40 degrees over its grip
      * as the common ones do), before the model's own place in the right hand, which it uses for both: the closed device keeps its
      * size and turn. Only its place is another: there it floated a few centimetres before the arm's end, here its lower edge is in
-     * the hand, where it is held open too.
+     * the hand.
      */
     private static final float ACROSS = -0.05F;
     private static final float UP = -0.005F;
@@ -49,20 +49,19 @@ final class VrPokedexLook implements HandLook {
 
     @Override
     public void frame(WorldHand hand, ItemStack stack, float partialTick) {
-        if (VrPokedex.isShown() && hand.hand() == VrPokedex.hand()) {
-            VrPokedex.frame(hand);
-        }
         VrScan.frame(hand, stack);
     }
 
     @Override
     public void draw(WorldHand hand, ItemStack stack, PoseStack pose, MultiBufferSource buffers, int light, float partialTick) {
+        if (VrPokedex.isOut(stack)) {
+            return;
+        }
         LocalPlayer player = Minecraft.getInstance().player;
-        boolean opened = VrPokedex.isShown() && hand.hand() == VrPokedex.hand();
         pose.pushPose();
-        pose.mulPose(opened ? VrPokedex.device() : closed(stack));
-        HeldPokedexRenderer.device(pose, buffers, stack, opened ? VrPokedex.bend() : PokedexModel.HALF_OPEN,
-                opened || player != null && PokedexDisplay.shows(player, stack), light);
+        pose.mulPose(closed(stack));
+        HeldPokedexRenderer.device(pose, buffers, stack, PokedexModel.HALF_OPEN,
+                player != null && PokedexDisplay.shows(player, stack), light);
         pose.popPose();
         VrScan.draw(hand.hand(), pose, buffers);
     }

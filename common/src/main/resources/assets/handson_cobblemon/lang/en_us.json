@@ -63,7 +63,7 @@
   "handson_cobblemon.config.walk_with_pokedex": "Walk with Pokedex",
   "handson_cobblemon.config.walk_with_pokedex.hint": "Walk, jump and sneak with the Pokedex up, unless typing",
   "handson_cobblemon.config.vr_pokedex_size": "Pokedex size in VR",
-  "handson_cobblemon.config.vr_pokedex_size.hint": "How big the opened Pokedex is in your hand",
+  "handson_cobblemon.config.vr_pokedex_size.hint": "How big the Pokedex opens in the air",
   "handson_cobblemon.config.vr_throw": "Throwing in VR",
   "handson_cobblemon.config.vr_throw.hint": "Take a ball off the party panel and throw it",
   "handson_cobblemon.config.others_pokedex": "Others' Pokedex",

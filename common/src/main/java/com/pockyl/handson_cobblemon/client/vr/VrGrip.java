@@ -7,7 +7,8 @@ import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
 /**
- * How the opened Pokedex lies in a tracked hand (VR), in plain numbers. Two spaces: the hand's, in metres of the player's (it
+ * How the opened Pokedex lies in a hand (VR), in plain numbers: another player's, seen from outside. One's own hangs in the air
+ * ({@link VrAir}), of the same size and bend. Two spaces: the hand's, in metres of the player's (it
  * points along -Z, its back up, the drawn arm a box 0.1 x 0.1 thick that begins at 0 and goes 0.3 back along +Z), and the
  * device's, its model's own: one unit across, its face up (+Y), z from its top edge down, the hinge along z at x 0.5.
  *

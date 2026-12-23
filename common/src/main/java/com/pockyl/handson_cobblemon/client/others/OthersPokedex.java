@@ -141,9 +141,10 @@ public final class OthersPokedex {
     }
 
     private static void send() {
-        boolean vr = VrPokedex.isOpen();
-        boolean up = vr || HeldPokedex.isOpen();
-        boolean offHand = (vr ? VrPokedex.hand() : HeldPokedex.heldHand()) == InteractionHand.OFF_HAND;
+        // One that hangs in the air (VR) is not seen: others see the closed Pokedex in the hand, as it was.
+        InteractionHand vr = VrPokedex.seenIn();
+        boolean up = vr != null || HeldPokedex.isOpen();
+        boolean offHand = (vr != null ? vr : HeldPokedex.heldHand()) == InteractionHand.OFF_HAND;
         if (up != sentUp || up && offHand != sentOffHand) {
             ModNetwork.sendToServer(new PokedexSync.Raise(up, offHand));
             sentUp = up;

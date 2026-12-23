@@ -40,7 +40,7 @@ public final class HandsOnConfig {
     public static final Option<Boolean> WALK_WITH_POKEDEX = toggle("walk_with_pokedex", true,
             "you can walk, jump and sneak with the Pokedex up, unless you are typing in its search.");
     public static final Option<Double> VR_POKEDEX_SIZE = number("vr_pokedex_size", 1.0, 0.7, 1.6,
-            "VR only: how big the opened Pokedex is in the hand, 0.7 to 1.6. Both hands on it and pulled apart change it too.");
+            "VR only: how big the Pokedex opens in the air, 0.7 to 1.6. Both hands on it and pulled apart change it too.");
     public static final Option<Boolean> OTHERS_POKEDEX = toggle("others_pokedex", true,
             "the players around you are seen holding their Pokedex up in both hands.");
     public static final Option<Boolean> PETTING = toggle("petting", true,

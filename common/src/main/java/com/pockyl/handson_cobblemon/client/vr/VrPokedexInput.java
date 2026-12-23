@@ -12,7 +12,7 @@ import com.pockyl.diegesis.api.client.TypeSink;
 import com.pockyl.diegesis.api.client.WorldHands;
 
 /**
- * Cobblemon's live Pokedex screen worked by a finger (VR): presses and drags as the mouse would give them, its lists moved with
+ * Cobblemon's live Pokedex screen worked by a finger or a beam (VR): presses and drags as the mouse would give them, its lists moved with
  * the finger, and the headset's keyboard for its search. What scrolls and what can be pressed {@link VrWidgets} asks of the
  * screen's own widgets.
  */
@@ -21,14 +21,18 @@ final class VrPokedexInput implements VrTaps.Glass, TypeSink {
     private static final float FELT_GLASS = 0.6F;
 
     private final PokedexGUI screen;
-    private final InteractionHand finger;
+    /** The hand that works the screen, for what it feels. */
+    private InteractionHand finger = InteractionHand.MAIN_HAND;
     private AbstractSelectionList<?> list;
     private boolean typing;
     private Object hovered;
 
-    VrPokedexInput(PokedexGUI screen, InteractionHand finger) {
+    VrPokedexInput(PokedexGUI screen) {
         this.screen = screen;
-        this.finger = finger;
+    }
+
+    void by(InteractionHand hand) {
+        finger = hand;
     }
 
     @Override
