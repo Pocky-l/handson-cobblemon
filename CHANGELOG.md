@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In VR you stroke a Pokemon with your own hand, and an open palm held out low calls it to you.
 - In VR you hold a berry, medicine, evolution stone or TM out to your own Pokemon and it takes it, without a button.
 - In VR your party's Poke Balls lie in your own hand at the Healing Machine: pass it over the tray to lay them, and hold it there to get them back.
+- In VR you take a Pokemon's Poke Ball off the party panel at your wrist and throw it: the Pokemon comes out where it lands, and one thrown at a wild Pokemon starts the battle.
 - In VR you lift the campfire pot's lid off in your hand, stir the soup with a ladle and dip a bowl, bottle or cup to bring it out full.
 - In VR the PC, the TM Machine, the pasture and the Pokedex on a lectern are worked with a finger right on their screens, and typing brings up the headset's keyboard.
 - Players around see a VR player's Pokedex, Poke Balls and treats in the hand where it really is, when they and the server have Vivecraft.

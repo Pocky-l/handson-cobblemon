@@ -27,7 +27,7 @@ public final class ConfigScreen extends OptionsSubScreen {
         list.addSmall(slider(HandsOnConfig.POKEDEX_DISTANCE), slider(HandsOnConfig.POKEDEX_TILT));
         list.addSmall(slider(HandsOnConfig.POKEDEX_MOTION), toggle(HandsOnConfig.OTHERS_POKEDEX));
         if (WorldHands.isVr()) {
-            list.addBig(slider(HandsOnConfig.VR_POKEDEX_SIZE));
+            list.addSmall(slider(HandsOnConfig.VR_POKEDEX_SIZE), toggle(HandsOnConfig.VR_THROW));
         }
         list.addSmall(toggle(HandsOnConfig.PETTING), toggle(HandsOnConfig.COME_TO_HAND));
         list.addSmall(toggle(HandsOnConfig.FEEDING), toggle(HandsOnConfig.HEALING));

@@ -10,6 +10,7 @@ import net.minecraft.server.level.ServerPlayer;
 import com.pockyl.handson_cobblemon.HandsOnCobblemon;
 import com.pockyl.handson_cobblemon.held.FeedReach;
 import com.pockyl.handson_cobblemon.held.FeedSync;
+import com.pockyl.handson_cobblemon.party.BallThrow;
 import com.pockyl.handson_cobblemon.station.PotScoop;
 
 import java.util.List;
@@ -33,6 +34,7 @@ public final class ModPayloads {
             new ToServer<>(PotScoop.Payload.TYPE, PotScoop.Payload.CODEC, PotScoop::onScoop),
             new ToServer<>(FeedSync.Given.TYPE, FeedSync.Given.CODEC, FeedSync::onGiven),
             new ToServer<>(FeedReach.At.TYPE, FeedReach.At.CODEC, FeedReach::onAt),
+            new ToServer<>(BallThrow.Thrown.TYPE, BallThrow.Thrown.CODEC, BallThrow::onThrown),
             new ToServer<>(PokedexSync.Raise.TYPE, PokedexSync.Raise.CODEC, PokedexSync::onRaise));
 
     public static final List<ToClient<?>> TO_CLIENT = List.of(

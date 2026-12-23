@@ -51,6 +51,8 @@ public final class HandsOnConfig {
             "treats, medicine, stones, TMs and held items are given to Pokemon by hand.");
     public static final Option<Boolean> HEALING = toggle("healing", true,
             "your hand lays your party's balls on the Healing Machine's tray.");
+    public static final Option<Boolean> VR_THROW = toggle("vr_throw", true,
+            "VR only: your hand takes a Pokemon's ball off the party panel at the other hand, and a throw sends it out.");
     public static final Option<Boolean> CAMPFIRE_POT = toggle("campfire_pot", true,
             "the campfire pot is a station, cooked at by hand. Off, it keeps Cobblemon's menu. Restart after a change.");
     public static final Option<Boolean> TM_MACHINE = toggle("tm_machine", true,

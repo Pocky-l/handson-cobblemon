@@ -11,6 +11,7 @@ import com.pockyl.handson_cobblemon.held.VrGive;
 import com.pockyl.handson_cobblemon.net.ModNetwork;
 import com.pockyl.handson_cobblemon.net.ModNetworkClient;
 import com.pockyl.handson_cobblemon.net.ModPayloads;
+import com.pockyl.handson_cobblemon.party.VrParty;
 import com.pockyl.handson_cobblemon.station.Stations;
 import com.pockyl.handson_cobblemon.touch.VrPetting;
 
@@ -33,6 +34,7 @@ public final class HandsOnCobblemonFabricClient implements ClientModInitializer 
         VrPokedex.register();
         VrGive.register();
         VrPalm.register();
+        VrParty.register();
     }
 
     private static <T extends CustomPacketPayload> void toClient(ModPayloads.ToClient<T> payload) {

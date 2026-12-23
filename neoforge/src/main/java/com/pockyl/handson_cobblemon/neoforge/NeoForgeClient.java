@@ -11,6 +11,7 @@ import com.pockyl.handson_cobblemon.healing.VrPalm;
 import com.pockyl.handson_cobblemon.held.VrGive;
 import com.pockyl.handson_cobblemon.net.ModNetwork;
 import com.pockyl.handson_cobblemon.net.ModNetworkClient;
+import com.pockyl.handson_cobblemon.party.VrParty;
 import com.pockyl.handson_cobblemon.touch.VrPetting;
 
 /** The client's half on NeoForge; loaded on the client only. */
@@ -30,5 +31,6 @@ final class NeoForgeClient {
         VrPokedex.register();
         VrGive.register();
         VrPalm.register();
+        VrParty.register();
     }
 }
