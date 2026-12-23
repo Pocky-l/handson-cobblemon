@@ -64,9 +64,23 @@ import java.util.UUID;
  */
 public final class VrParty {
     private static final InteractionHand HAND = InteractionHand.MAIN_HAND;
-    /** A ball's width in the hand, and how far before the front end of the drawn hand its middle is (blocks at the player's size). */
-    static final double IN_HAND = 0.085;
-    private static final double AHEAD = 0.06;
+    /**
+     * A ball's width in the hand, and how far before the front end of the drawn hand its middle is (blocks at the player's size).
+     * Wider than the drawn arm (0.1) and before it: a hand that points away from the eyes hides a smaller one.
+     */
+    static final double IN_HAND = 0.11;
+    private static final double AHEAD = 0.075;
+    /** The drawn arm is so wide and high; room for the ball is looked for from so far behind the arm's front end. */
+    private static final double ARM = 0.1;
+    private static final double BACK = 0.1;
+    /**
+     * The arm begins to hide the ball at the first of these cosines between the way to the eyes and straight back along the arm, and
+     * hides it at the second. The eyes are on the arm's other side when so far past its middle; the ball changes over in this time (seconds).
+     */
+    private static final double HIDES_FROM = 0.7;
+    private static final double HIDES = 0.95;
+    private static final double OTHER_SIDE = 0.03;
+    private static final double CHANGES_SIDE = 0.1;
     /** The ball of the touched place looks out so far beside the panel, where the hand does not hide it; it comes out in this time (seconds). */
     private static final double BESIDE = 0.055;
     private static final double LOOKS_OUT = 0.1;
@@ -74,6 +88,10 @@ public final class VrParty {
     private static final double LOOKED_AT = 0.7;
     /** A hand quicker than this (blocks a second at the player's size) only comes by the panel. */
     private static final double PASSES = 1.0;
+    /** A place the hand has just left still counts for a grip (seconds): fingers that close move the hand. */
+    private static final double JUST_LEFT = 0.12;
+    /** A Pokemon called back that is still out so long after (seconds) does not come: the server had a reason. */
+    private static final double COMES_BACK = 3.0;
     /** From the panel into the palm, seconds; how long a refused place is red; how long the hand's swing is nothing after a throw. */
     private static final double TAKE_UP = 0.12;
     private static final double SHOWS_REFUSAL = 0.35;
@@ -90,6 +108,8 @@ public final class VrParty {
     private static PartyPanel panel;
     private static int touched = -1;
     private static double touchedAt;
+    private static int left = -1;
+    private static double leftAt;
     private static int refused = -1;
     private static double refusedAt;
     private static double stillUntil;
@@ -99,6 +119,11 @@ public final class VrParty {
     private static ItemStack heldBall = ItemStack.EMPTY;
     private static double heldAt;
     private static Vec3 heldFrom;
+    /** Where the ball is in the hand ({@link #seat(WorldHand, double)}): the arm's side it rises to, 1 its back, and how far it is there. */
+    private static Vec3 seat = new Vec3(0.0, 0.0, -AHEAD);
+    private static double seatAt;
+    private static int side = 1;
+    private static double risen = 1.0;
 
     private static final class Use implements HandUse {
         @Override
@@ -144,9 +169,16 @@ public final class VrParty {
             return hand == HAND && held != null;
         }
 
+        /** Once for both eyes. */
+        @Override
+        public void frame(WorldHand hand, ItemStack stack, float partialTick) {
+            seat = seat(hand, Mth.clamp(now - seatAt, 0.0, 0.1));
+            seatAt = now;
+        }
+
         @Override
         public void draw(WorldHand hand, ItemStack stack, PoseStack pose, MultiBufferSource buffers, int light, float partialTick) {
-            Vec3 at = new Vec3(0.0, 0.0, -AHEAD);
+            Vec3 at = seat;
             double up = Mth.clamp((now - heldAt) / TAKE_UP, 0.0, 1.0);
             if (up < 1.0) {
                 Vector3f from = new Quaternionf(hand.rotation()).conjugate().transform(heldFrom.subtract(hand.position()).toVector3f());
@@ -160,10 +192,22 @@ public final class VrParty {
     private VrParty() {
     }
 
+    /**
+     * Called once from each loader's client entry point, before any other look is registered: the first that wants a hand draws in
+     * it, and a ball in the hand is seen whatever else that hand holds (a Pokedex draws itself whenever it is held).
+     */
+    public static void registerLook() {
+        WorldHands.registerLook(HandsOnCobblemon.id("party"), new Look());
+    }
+
     /** Called once from each loader's client entry point, after the other uses: they have a hand first. */
     public static void register() {
         WorldHands.register(HandsOnCobblemon.id("party"), new Use());
-        WorldHands.registerLook(HandsOnCobblemon.id("party"), new Look());
+    }
+
+    /** Whether this hand holds a ball off the panel: it gives nothing and takes nothing else meanwhile. */
+    public static boolean isAt(InteractionHand hand) {
+        return hand == HAND && held != null;
     }
 
     /** The place on the panel the hand is at, -1 for none. */
@@ -220,6 +264,7 @@ public final class VrParty {
             level = minecraft.level;
             now = time;
             touched = -1;
+            left = -1;
             held = null;
             refusedAt = -1.0;
             stillUntil = 0.0;
@@ -240,9 +285,18 @@ public final class VrParty {
             } else if (hand != null) {
                 holdBeam(player, hand);
             }
+            if (held != null && now - heldAt > COMES_BACK && party().findByUUID(held).getState() instanceof ActivePokemonState) {
+                WorldHands.feel(HAND, HandFeel.CLICK, 1.0F);
+                AIR.add(PartyBall.back(held, heldBall, hand == null ? heldFrom : ballAt(hand), now));
+                held = null;
+            }
         }
         int before = touched;
         touched = held != null || hand == null ? -1 : touched(player, hand);
+        if (before >= 0 && touched < 0 && held == null) {
+            left = before;
+            leftAt = now;
+        }
         if (touched >= 0 && touched != before) {
             touchedAt = now;
             WorldHands.feel(HAND, HandFeel.TICK, 1.0F);
@@ -276,11 +330,16 @@ public final class VrParty {
     /** The grip at a place of the panel. */
     private static void take() {
         LocalPlayer player = Minecraft.getInstance().player;
-        int slot = touched;
+        int slot = touched >= 0 ? touched : now - leftAt < JUST_LEFT ? left : -1;
         if (player == null || slot < 0 || panel == null || held != null) {
             return;
         }
         Pokemon pokemon = party().get(slot);
+        PartyBall back = pokemon == null ? null : comingBack(pokemon.getUuid());
+        if (back != null) {
+            // Caught on its way to the panel: the same ball, from where it is.
+            AIR.remove(back);
+        }
         if (pokemon == null || pokemon.isFainted() || isAway(pokemon.getUuid()) || CobblemonClient.INSTANCE.getBattle() != null
                 || BallThrow.isCarried(player)) {
             refuse(slot);
@@ -288,7 +347,8 @@ public final class VrParty {
         }
         if (pokemon.getState() instanceof ActivePokemonState) {
             PokemonEntity out = pokemon.getEntity();
-            if (out != null && player.getVehicle() == out) {
+            if (out != null && (player.getVehicle() == out || out.getBeamMode() == 1)) {
+                // Ridden, or still coming out of its ball: it cannot be called back now.
                 refuse(slot);
                 return;
             }
@@ -304,10 +364,21 @@ public final class VrParty {
         held = pokemon.getUuid();
         heldBall = pokemon.getCaughtBall().stack(1);
         heldAt = now;
-        heldFrom = beside(slot);
+        heldFrom = back == null ? beside(slot) : back.at;
         SWING.clear();
         touched = -1;
+        left = -1;
         WorldHands.feel(HAND, HandFeel.POP, 1.0F);
+    }
+
+    /** The ball of this Pokemon that flies back to the panel, or null. */
+    private static PartyBall comingBack(UUID pokemon) {
+        for (PartyBall ball : AIR) {
+            if (ball.backFrom != null && ball.pokemon.equals(pokemon)) {
+                return ball;
+            }
+        }
+        return null;
     }
 
     private static void refuse(int slot) {
@@ -464,8 +535,38 @@ public final class VrParty {
         return panel.slot(slot).subtract(panel.right().scale(PartyPanel.SLOT_WIDTH * 0.5 * panel.pixel() + BESIDE * WorldHands.scale()));
     }
 
+    /**
+     * The ball's middle in the hand's space: before the hand, and up onto its back as far as a block leaves no room there. A hand
+     * that points away from the eyes would hide it behind the arm: there it rises to the arm's side the eyes are on.
+     */
+    private static Vec3 seat(WorldHand hand, double seconds) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        double needs = AHEAD + IN_HAND * 0.5;
+        Vec3 way = new Vec3(hand.direction()).scale(WorldHands.scale());
+        Vec3 from = hand.position().subtract(way.scale(BACK));
+        BlockHitResult hit = level == null || player == null ? null : level.clip(new ClipContext(from, hand.position().add(way.scale(needs)),
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+        double room = hit == null || hit.getType() == HitResult.Type.MISS ? needs
+                : Mth.clamp(hit.getLocation().distanceTo(from) / WorldHands.scale() - BACK, 0.0, needs);
+        double pushed = 1.0 - room / needs;
+        double hidden = 0.0;
+        WorldHead head = WorldHands.head().orElse(null);
+        if (head != null) {
+            Vector3f eyes = new Quaternionf(hand.rotation()).conjugate()
+                    .transform(head.position().subtract(hand.position()).scale(1.0 / WorldHands.scale()).toVector3f());
+            hidden = Mth.smoothstep(Mth.clamp((eyes.z / Math.max(eyes.length(), 0.01F) - HIDES_FROM) / (HIDES - HIDES_FROM), 0.0, 1.0));
+            if (eyes.y * side < -OTHER_SIDE) {
+                side = -side;
+            }
+        }
+        risen = Mth.clamp(side, risen - seconds / CHANGES_SIDE, risen + seconds / CHANGES_SIDE);
+        // In a block's way it is the back of the hand whatever the eyes see: the block may be on the other side.
+        double up = pushed > 0.0 ? Math.max(pushed, hidden * risen) : hidden * risen;
+        return new Vec3(0.0, (ARM + IN_HAND) * 0.5 * up, -AHEAD + needs * pushed);
+    }
+
     private static Vec3 ballAt(WorldHand hand) {
-        return hand.position().add(new Vec3(hand.direction()).scale(AHEAD * WorldHands.scale()));
+        return hand.position().add(new Vec3(new Quaternionf(hand.rotation()).transform(seat.toVector3f())).scale(WorldHands.scale()));
     }
 
     /** A hand reached through a wall throws from before it. */

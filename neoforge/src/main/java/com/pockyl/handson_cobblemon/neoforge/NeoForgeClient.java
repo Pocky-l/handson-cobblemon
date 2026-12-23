@@ -27,6 +27,7 @@ final class NeoForgeClient {
             }
         });
         ModNetworkClient.init();
+        VrParty.registerLook();
         VrPetting.register();
         VrPokedex.register();
         VrGive.register();

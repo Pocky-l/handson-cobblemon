@@ -30,6 +30,7 @@ public final class HandsOnCobblemonFabricClient implements ClientModInitializer 
         });
         ModNetworkClient.init();
         Stations.initClient();
+        VrParty.registerLook();
         VrPetting.register();
         VrPokedex.register();
         VrGive.register();

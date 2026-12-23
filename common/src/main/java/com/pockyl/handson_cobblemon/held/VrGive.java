@@ -20,6 +20,7 @@ import com.pockyl.diegesis.api.client.WorldHead;
 import com.pockyl.handson_cobblemon.HandsOnCobblemon;
 import com.pockyl.handson_cobblemon.client.vr.VrPokedex;
 import com.pockyl.handson_cobblemon.healing.VrPalm;
+import com.pockyl.handson_cobblemon.party.VrParty;
 import com.pockyl.handson_cobblemon.net.ModNetwork;
 import com.pockyl.handson_cobblemon.touch.PetSkin;
 import com.pockyl.handson_cobblemon.touch.VrPetting;
@@ -274,7 +275,7 @@ public final class VrGive {
             side.offer.feed(null, false, now);
             return;
         }
-        boolean may = mayGive && gesture == null && allowed && Feeding.local() == null && !VrPokedex.isAt(hand) && !VrPalm.isAt(hand)
+        boolean may = mayGive && gesture == null && allowed && Feeding.local() == null && !VrPokedex.isAt(hand) && !VrPalm.isAt(hand) && !VrParty.isAt(hand)
                 && VrPetting.isCalm()
                 && FeedItems.isGivenByHand(held, hand) && isLookedAt(head, item.at())
                 && !VrPetting.blocked(player, head.position(), at.position());

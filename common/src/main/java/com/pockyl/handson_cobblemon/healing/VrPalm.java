@@ -23,6 +23,7 @@ import com.pockyl.handson_cobblemon.HandsOnCobblemon;
 import com.pockyl.handson_cobblemon.client.vr.SeenHand;
 import com.pockyl.handson_cobblemon.client.vr.SeenHands;
 import com.pockyl.handson_cobblemon.client.vr.VrPokedex;
+import com.pockyl.handson_cobblemon.party.VrParty;
 
 /**
  * The Healing Machine with the player's own tracked hands (standing VR): the party's balls lie in the real palm, and
@@ -147,7 +148,7 @@ public final class VrPalm {
 
     /** The hand the balls of a new heal are taken into: the one that uses the hotbar, unless the other is clearly nearer to the tray. */
     static InteractionHand choose(Vec3 tray) {
-        if (VrPokedex.isAt(InteractionHand.MAIN_HAND)) {
+        if (VrPokedex.isAt(InteractionHand.MAIN_HAND) || VrParty.isAt(InteractionHand.MAIN_HAND)) {
             return InteractionHand.OFF_HAND;
         }
         if (VrPokedex.isAt(InteractionHand.OFF_HAND)) {
