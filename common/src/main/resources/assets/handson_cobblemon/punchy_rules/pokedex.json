@@ -1,0 +1,15 @@
+{
+  "id": "handson_cobblemon/pokedex",
+  "requires_api": 2,
+  "leave_to_minecraft": {
+    "items": [
+      "cobblemon:pokedex_red",
+      "cobblemon:pokedex_yellow",
+      "cobblemon:pokedex_green",
+      "cobblemon:pokedex_blue",
+      "cobblemon:pokedex_pink",
+      "cobblemon:pokedex_black",
+      "cobblemon:pokedex_white"
+    ]
+  }
+}

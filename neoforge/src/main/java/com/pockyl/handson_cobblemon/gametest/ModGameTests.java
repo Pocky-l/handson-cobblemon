@@ -291,4 +291,25 @@ public final class ModGameTests {
         helper.assertTrue(Math.abs(at.x - x) < 0.05F && Math.abs(at.y - y) < 0.05F,
                 "expected " + x + ", " + y + " but got " + at.x + ", " + at.y);
     }
+
+    /** Punchy! leaves a hand with a Pokedex to the game: its rule file names every Pokedex, and only items that exist. */
+    @GameTest(template = "empty")
+    public static void punchyLeavesThePokedexToTheGame(GameTestHelper helper) {
+        String path = "/assets/handson_cobblemon/punchy_rules/pokedex.json";
+        java.util.Set<String> named = new java.util.HashSet<>();
+        try (java.io.InputStream in = ModGameTests.class.getResourceAsStream(path)) {
+            com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject()
+                    .getAsJsonObject("leave_to_minecraft").getAsJsonArray("items").forEach(item -> named.add(item.getAsString()));
+        } catch (java.io.IOException | RuntimeException exception) {
+            helper.fail("Punchy's rule " + path + " could not be read: " + exception);
+        }
+        java.util.Set<String> all = new java.util.HashSet<>();
+        for (net.minecraft.world.item.Item item : net.minecraft.core.registries.BuiltInRegistries.ITEM) {
+            if (item instanceof com.cobblemon.mod.common.item.PokedexItem) {
+                all.add(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item).toString());
+            }
+        }
+        helper.assertTrue(named.equals(all), "Punchy's rule names every Pokedex: " + named + ", " + all);
+        helper.succeed();
+    }
 }

@@ -94,8 +94,8 @@ final class HoldScreen extends Screen {
             onClose();
             return;
         }
-        if (!OtherHands.canHoldPokedex()) {
-            // Another mod keeps the hands: the same page goes on in Cobblemon's own screen.
+        if (!OtherHands.canHoldPokedex() || HeldPokedex.isUnseen()) {
+            // Another mod keeps the hands, or keeps them from being drawn: the same page goes on in Cobblemon's own screen.
             PokedexScreens.letGo(pokedex);
             game.setScreen(pokedex);
             HeldPokedex.vanish();
@@ -110,6 +110,7 @@ final class HoldScreen extends Screen {
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        HeldPokedex.screenFrame();
         Window window = minecraft.getWindow();
         Vector2f at = HeldPokedex.pointer(minecraft.mouseHandler.xpos() * width / window.getScreenWidth(),
                 minecraft.mouseHandler.ypos() * height / window.getScreenHeight(), width, height);

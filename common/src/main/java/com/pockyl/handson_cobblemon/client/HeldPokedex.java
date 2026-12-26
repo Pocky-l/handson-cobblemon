@@ -38,6 +38,9 @@ public final class HeldPokedex {
      * where it was drawn last instead of jumping ahead.
      */
     private static final long FRAME_STEP_MS = 34L;
+    /** The hands count as not drawn after this many frames without them, and at least this long: a pause or a lag is neither. */
+    private static final int UNSEEN_FRAMES = 10;
+    private static final long UNSEEN_MS = 500L;
     /** After the cursor last moved, a click, a scroll or a key, the player still counts as pointing this long. */
     private static final long POINTING_MS = 600L;
     /**
@@ -62,6 +65,8 @@ public final class HeldPokedex {
     private static boolean opening;
     private static long changedAt;
     private static long drawnAt;
+    private static int undrawnFrames;
+    private static long undrawnSince;
     private static float changedFrom;
     private static Matrix4f leftToClip;
     private static Matrix4f rightToClip;
@@ -127,6 +132,7 @@ public final class HeldPokedex {
         opening = true;
         changedAt = Util.getMillis();
         drawnAt = changedAt;
+        undrawnFrames = 0;
         kept = null;
         keptHit = null;
         pointerX = 0.0;
@@ -242,6 +248,22 @@ public final class HeldPokedex {
             changedAt += gap - FRAME_STEP_MS;
         }
         drawnAt = now;
+        undrawnFrames = 0;
+    }
+
+    /** Called for every frame the screen is up, after the hands' turn to be drawn; {@link #frame} takes it back when they are. */
+    static void screenFrame() {
+        if (!OtherHands.mayDrawBoth()) {
+            // Another mod is still letting go of the hands, which has its own end.
+            undrawnFrames = 0;
+        } else if (undrawnFrames++ == 0) {
+            undrawnSince = Util.getMillis();
+        }
+    }
+
+    /** Whether the hands could be had and yet are not drawn, frame after frame: another mod keeps the game from drawing any. */
+    static boolean isUnseen() {
+        return undrawnFrames > UNSEEN_FRAMES && Util.getMillis() - undrawnSince > UNSEEN_MS;
     }
 
     /**

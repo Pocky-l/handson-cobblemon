@@ -27,6 +27,7 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import com.pockyl.diegesis.api.client.WorldHands;
+import com.pockyl.diegesis.api.client.motion.FirstPersonHands;
 
 import com.pockyl.handson_cobblemon.client.OtherHands;
 import com.pockyl.handson_cobblemon.mixin.touch.GameRendererAccessor;
@@ -90,6 +91,14 @@ public final class PetHand {
      */
     public static boolean isAlone() {
         return Minecraft.getInstance().options.hideGui && isPetting();
+    }
+
+    /**
+     * Whether the hands are drawn into the world's own depth: only while the game really draws the petting hand, or another mod's
+     * hands would lose their place before the world. With the interface hidden the game draws it because of {@link #isAlone}.
+     */
+    public static boolean isAmongTheWorld() {
+        return isPetting() && (isAlone() || FirstPersonHands.isDrawn(InteractionHand.MAIN_HAND));
     }
 
     /** Draws the main hand petting, in place of the game's empty hand; false when there is nothing to draw. */

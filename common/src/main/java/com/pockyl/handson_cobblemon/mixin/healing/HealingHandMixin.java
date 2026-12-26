@@ -18,7 +18,8 @@ import com.pockyl.handson_cobblemon.healing.HealingHand;
  * At a Healing Machine the main hand deals the party's balls: the bare hand drawn by {@link HealingHand}; an item held
  * there goes down out of view first, drawn by the game itself, only lower.
  */
-@Mixin(ItemInHandRenderer.class)
+// After mods that draw no hand here (First-person Model, 1000) and Diegesis' motions (1400).
+@Mixin(value = ItemInHandRenderer.class, priority = 1500)
 abstract class HealingHandMixin {
     @Shadow
     private void renderArmWithItem(AbstractClientPlayer player, float partialTicks, float pitch, InteractionHand hand,

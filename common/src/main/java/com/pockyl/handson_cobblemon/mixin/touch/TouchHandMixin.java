@@ -17,7 +17,8 @@ import com.pockyl.handson_cobblemon.touch.PetHand;
  * While petting, the empty main hand is drawn reaching out to the Pokemon; the other hand stays as the game has it, or
  * hidden with the interface (F1).
  */
-@Mixin(ItemInHandRenderer.class)
+// After mods that draw no hand here (First-person Model, 1000) and Diegesis' motions (1400).
+@Mixin(value = ItemInHandRenderer.class, priority = 1500)
 abstract class TouchHandMixin {
     @Inject(method = "renderArmWithItem", at = @At("HEAD"), cancellable = true, require = 0)
     private void handson_cobblemon$pet(AbstractClientPlayer player, float partialTicks, float pitch, InteractionHand hand,

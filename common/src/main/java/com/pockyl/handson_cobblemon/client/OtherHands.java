@@ -52,9 +52,12 @@ public final class OtherHands {
         return FirstPersonHands.canTake(InteractionHand.MAIN_HAND) && FirstPersonHands.canTake(InteractionHand.OFF_HAND);
     }
 
-    /** Whether another mod poses or draws this player's model now. */
+    /**
+     * Whether another mod poses or draws this player's model now. A mod that only moves the arm at doors and chests (Touch'n
+     * Motion) is none: it is always installed, and our poses would never be seen.
+     */
     public static boolean haveBody(LivingEntity entity) {
-        return entity instanceof AbstractClientPlayer player && OtherAnimationMods.animates(player);
+        return entity instanceof AbstractClientPlayer player && haveBodyInScreen(player);
     }
 
     /** The same for a player working the Pokedex, who is in a screen: a pose for that is no reason to let go of it. */

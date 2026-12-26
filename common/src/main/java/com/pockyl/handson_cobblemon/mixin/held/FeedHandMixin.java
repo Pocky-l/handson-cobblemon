@@ -14,7 +14,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.pockyl.handson_cobblemon.held.FeedHand;
 
 /** While feeding, the hand that holds the treat is drawn holding it out to the Pokemon; the other hand stays the game's. */
-@Mixin(ItemInHandRenderer.class)
+// After mods that draw no hand here (First-person Model, 1000) and Diegesis' motions (1400).
+@Mixin(value = ItemInHandRenderer.class, priority = 1500)
 abstract class FeedHandMixin {
     @Inject(method = "renderArmWithItem", at = @At("HEAD"), cancellable = true, require = 0)
     private void handson_cobblemon$feed(AbstractClientPlayer player, float partialTicks, float pitch, InteractionHand hand,

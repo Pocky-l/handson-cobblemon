@@ -26,7 +26,7 @@ abstract class TouchHandPassMixin {
     @WrapOperation(method = "renderLevel", require = 0,
             at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/systems/RenderSystem;clear(IZ)V", remap = false))
     private void handson_cobblemon$petAmongTheWorld(int mask, boolean checkError, Operation<Void> clear) {
-        if (!PetHand.isPetting()) {
+        if (!PetHand.isAmongTheWorld()) {
             clear.call(mask, checkError);
         }
     }

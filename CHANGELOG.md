@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - With [Punchy!](https://www.curseforge.com/minecraft/mc-mods/punchy) you see one hand, not two, while you pet or feed a Pokemon, lay Poke Balls on the Healing Machine or hold the Pokedex. Punchy! lends its hands for it.
 - If you switch that off in Punchy!'s menu, or use a Punchy! too old to lend its hands, only Punchy!'s hands are seen and the Pokedex opens as Cobblemon's own screen.
+- With Punchy! the Pokedex in your hand lies as usual, with its screen on.
+- With [First-person Model](https://www.curseforge.com/minecraft/mc-mods/first-person-model) your own body no longer covers the Pokemon you pet, and no second Pokedex shows under the one you hold up.
+- If another mod keeps your hands from being drawn, the Pokedex goes on in Cobblemon's own screen.
 - Emotes, parkour moves and player models of other mods are no longer bent out of shape while a player pets, feeds, heals or holds up the Pokedex.
 
 ### Changed
