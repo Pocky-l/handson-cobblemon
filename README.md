@@ -19,7 +19,7 @@
 
 <h2 align="center">Petting</h2>
 <p align="center"><img src="docs/showcase/petting.gif" width="720" alt="A wild Eevee runs up to the player, closes its eyes while its head is stroked, and hearts float up"></p>
-<p align="center"><em>Pokemon can be petted, wild ones too.<br>A wild Pokemon or one of yours comes to your hand from a few steps away.</em></p>
+<p align="center"><em>Pokemon can be petted, wild ones too.<br>A wild Pokemon or one of yours comes to your hand from a few steps away.<br>Wild ones can be left out in the options, on a server for everyone there.</em></p>
 
 <h2 align="center">Feeding and medicine</h2>
 <p align="center"><img src="docs/showcase/feeding.gif" width="720" alt="An Oran Berry held out to Pikachu, which eats it from the hand"></p>

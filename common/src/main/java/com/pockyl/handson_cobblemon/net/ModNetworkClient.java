@@ -12,6 +12,7 @@ public final class ModNetworkClient {
     public static void init() {
         TouchSync.setSender((pokemonId, active) -> ModNetwork.sendToServer(new PetPayload(pokemonId, active)));
         ModPayloads.onPetRelay(relay -> TouchSync.receive(relay.playerId(), relay.pokemonId(), relay.active()));
+        ModPayloads.onPetWild(rule -> TouchSync.receiveWild(rule.allowed()));
         PokedexSync.onRelay(OthersPokedex::receive);
     }
 }

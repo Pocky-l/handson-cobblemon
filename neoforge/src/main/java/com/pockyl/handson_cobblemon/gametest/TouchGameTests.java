@@ -21,6 +21,7 @@ import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import com.pockyl.handson_cobblemon.HandsOnCobblemon;
+import com.pockyl.handson_cobblemon.HandsOnConfig;
 import com.pockyl.handson_cobblemon.net.ModPayloads.PetPayload;
 import com.pockyl.handson_cobblemon.net.PetRelay;
 import com.pockyl.handson_cobblemon.touch.PetBody;
@@ -342,6 +343,41 @@ public final class TouchGameTests {
         PetRelay.onPet(new PetPayload(alpha.getId(), true), player);
         helper.assertFalse(PetRelay.isHeld(alpha), "a wild alpha is not held for the hand");
         helper.succeed();
+    }
+
+    /**
+     * With {@code pet_wild} off a wild Pokemon gets no hand and is not called, and one being petted is let go; one with
+     * an owner is petted as ever. Its own batch: the option is everybody's.
+     */
+    @GameTest(template = "empty", batch = "touch_pet_wild")
+    public static void wildPokemonIsLeftAloneWhenTheOptionIsOff(GameTestHelper helper) {
+        floor(helper, 6);
+        PokemonEntity pokemon = spawnAt(helper, new Vec3(1.5, 2.0, 2.5));
+        ServerPlayer player = player(helper, "touch_pet_wild");
+        boolean before = HandsOnConfig.PET_WILD.get();
+        try {
+            HandsOnConfig.PET_WILD.set(true);
+            PetRelay.onPet(new PetPayload(pokemon.getId(), true), player);
+            helper.assertTrue(PetRelay.isHeld(pokemon), "with the option on a wild Pokemon is petted");
+            HandsOnConfig.PET_WILD.set(false);
+            PetRelay.tick(helper.getLevel().getServer());
+            helper.assertFalse(PetRelay.isHeld(pokemon), "turned off, the wild Pokemon under the hand is let go");
+            PetRelay.onPet(new PetPayload(pokemon.getId(), true), player);
+            helper.assertFalse(PetRelay.isHeld(pokemon), "a wild Pokemon is not petted");
+            PetRelay.onCall(new PetRelay.Call(pokemon.getId()), player);
+            helper.assertFalse(PetRelay.isCalled(pokemon), "a wild Pokemon is not called");
+
+            pokemon.setOwnerUUID(UUID.nameUUIDFromBytes("touch_trainer".getBytes(StandardCharsets.UTF_8)));
+            helper.assertFalse(PetRelay.isWild(pokemon), "a trainer's Pokemon is not wild");
+            pokemon.setOwnerUUID(player.getUUID());
+            PetRelay.onCall(new PetRelay.Call(pokemon.getId()), player);
+            helper.assertTrue(PetRelay.isCalled(pokemon), "one's own Pokemon comes");
+            PetRelay.onPet(new PetPayload(pokemon.getId(), true), player);
+            helper.assertTrue(PetRelay.isHeld(pokemon), "one's own Pokemon is petted");
+            helper.succeed();
+        } finally {
+            HandsOnConfig.PET_WILD.set(before);
+        }
     }
 
     @GameTest(template = "empty")

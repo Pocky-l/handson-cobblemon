@@ -225,7 +225,8 @@ public final class VrPetting {
         PokemonEntity nearest = null;
         double least = VrStroke.NEAR;
         for (PokemonEntity pokemon : player.level().getEntitiesOfClass(PokemonEntity.class, new AABB(palm, palm).inflate(SEARCH))) {
-            if (only != null && pokemon != only || !Petting.canBePetted(pokemon) || Petting.isRefused(pokemon)) {
+            if (only != null && pokemon != only || !Petting.canBePetted(pokemon) || !Petting.isAllowed(pokemon)
+                    || Petting.isRefused(pokemon)) {
                 continue;
             }
             double above = PetSpot.furAt(pokemon, player, palm, Vec3.ZERO, 1.0F).above();
@@ -410,7 +411,7 @@ public final class VrPetting {
             AABB box = pokemon.getBoundingBox();
             double far = Math.sqrt(box.distanceToSqr(eye));
             if (far > range || Math.sqrt(box.distanceToSqr(player.position())) < AT_HAND || !Petting.canBePetted(pokemon)
-                    || !Petting.mayCall(player, pokemon) || Petting.isRefused(pokemon) || Petting.isCalled(pokemon)) {
+                    || !Petting.isAllowed(pokemon) || !Petting.mayCall(player, pokemon) || Petting.isRefused(pokemon) || Petting.isCalled(pokemon)) {
                 continue;
             }
             Vec3 to = box.getCenter().subtract(eye);

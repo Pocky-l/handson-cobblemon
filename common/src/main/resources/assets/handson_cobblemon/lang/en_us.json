@@ -70,6 +70,8 @@
   "handson_cobblemon.config.others_pokedex.hint": "Players around hold their Pokedex up in both hands too",
   "handson_cobblemon.config.petting": "Petting",
   "handson_cobblemon.config.petting.hint": "Use key with an empty hand pets a Pokemon",
+  "handson_cobblemon.config.pet_wild": "Pet wild Pokemon",
+  "handson_cobblemon.config.pet_wild.hint": "Wild Pokemon can be petted too, if the server allows it",
   "handson_cobblemon.config.come_to_hand": "Comes to the hand",
   "handson_cobblemon.config.come_to_hand.hint": "A Pokemon a little out of reach walks up to be petted",
   "handson_cobblemon.config.feeding": "Giving by hand",

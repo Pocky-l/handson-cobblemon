@@ -29,11 +29,11 @@ public final class ConfigScreen extends OptionsSubScreen {
         if (WorldHands.isVr()) {
             list.addSmall(slider(HandsOnConfig.VR_POKEDEX_SIZE), toggle(HandsOnConfig.VR_THROW));
         }
-        list.addSmall(toggle(HandsOnConfig.PETTING), toggle(HandsOnConfig.COME_TO_HAND));
-        list.addSmall(toggle(HandsOnConfig.FEEDING), toggle(HandsOnConfig.HEALING));
-        list.addSmall(toggle(HandsOnConfig.CAMPFIRE_POT), toggle(HandsOnConfig.TM_MACHINE));
-        list.addSmall(toggle(HandsOnConfig.PC), toggle(HandsOnConfig.PASTURE));
-        list.addBig(toggle(HandsOnConfig.LECTERN));
+        list.addSmall(toggle(HandsOnConfig.PETTING), toggle(HandsOnConfig.PET_WILD));
+        list.addSmall(toggle(HandsOnConfig.COME_TO_HAND), toggle(HandsOnConfig.FEEDING));
+        list.addSmall(toggle(HandsOnConfig.HEALING), toggle(HandsOnConfig.CAMPFIRE_POT));
+        list.addSmall(toggle(HandsOnConfig.TM_MACHINE), toggle(HandsOnConfig.PC));
+        list.addSmall(toggle(HandsOnConfig.PASTURE), toggle(HandsOnConfig.LECTERN));
     }
 
     @Override

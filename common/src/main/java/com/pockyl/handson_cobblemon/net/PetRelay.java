@@ -29,6 +29,7 @@ import com.pockyl.handson_cobblemon.HandsOnCobblemon;
 import com.pockyl.handson_cobblemon.HandsOnConfig;
 import com.pockyl.handson_cobblemon.net.ModPayloads.PetPayload;
 import com.pockyl.handson_cobblemon.net.ModPayloads.PetRelayPayload;
+import com.pockyl.handson_cobblemon.net.ModPayloads.PetWildPayload;
 
 import java.util.Iterator;
 import java.util.Map;
@@ -56,6 +57,9 @@ import java.util.WeakHashMap;
  * player standing inside its pasture. One that cannot come (a fence, water, a ditch, a long way round) comes as near as
  * it can on its own level, never down where it could not climb out, then stands a moment looking at the player and goes
  * its way; the held key's calls from the same spot do not start it again.
+ *
+ * <p>With {@link HandsOnConfig#PET_WILD} off in the server's file no hand is taken on a wild Pokemon and none is called.
+ * The clients are told ({@link PetWildPayload}), so theirs does not go out at all.
  */
 public final class PetRelay {
     /** Farther than any hand reaches, with room for lag. */
@@ -142,6 +146,8 @@ public final class PetRelay {
     private static final Map<PokemonEntity, GivenUp> GIVEN_UP = new WeakHashMap<>();
     /** Where the called Pokemon stood when the calls on them began ({@link #LEASH}). */
     private static final Map<PokemonEntity, Home> HOMES = new WeakHashMap<>();
+    /** What each player's client was last told of {@link HandsOnConfig#PET_WILD}. */
+    private static final Map<ServerPlayer, Boolean> TOLD_WILD = new WeakHashMap<>();
 
     private PetRelay() {
     }
@@ -167,7 +173,7 @@ public final class PetRelay {
                 || hand.flooding(now / 20)) {
             return;
         }
-        if (aggressive(pokemon)) {
+        if (aggressive(pokemon) || wildOffLimits(pokemon)) {
             refuse(player, pokemon);
             return;
         }
@@ -194,7 +200,7 @@ public final class PetRelay {
                 || calledByAnother(pokemon, player)) {
             return;
         }
-        if (aggressive(pokemon)) {
+        if (aggressive(pokemon) || wildOffLimits(pokemon)) {
             refuse(player, pokemon);
             return;
         }
@@ -232,6 +238,7 @@ public final class PetRelay {
     /** Every server tick: the called Pokemon walk up, the held ones stay and look at their player, the rest are let go. */
     public static void tick(MinecraftServer server) {
         int now = server.getTickCount();
+        tellWild(server);
         if (!CALLED.isEmpty()) {
             tickCalls(now);
         }
@@ -274,6 +281,18 @@ public final class PetRelay {
         CALLED.clear();
         GIVEN_UP.clear();
         HOMES.clear();
+        TOLD_WILD.clear();
+    }
+
+    /** Every player who does not know it yet is told whether wild Pokemon may be petted: at the join and on a change. */
+    private static void tellWild(MinecraftServer server) {
+        boolean allowed = HandsOnConfig.PET_WILD.get();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            Boolean told = TOLD_WILD.get(player);
+            if ((told == null || told != allowed) && ModNetwork.sendToPlayer(player, new PetWildPayload(allowed))) {
+                TOLD_WILD.put(player, allowed);
+            }
+        }
     }
 
     /** Whether this Pokemon may be kept still for this player now. */
@@ -283,7 +302,7 @@ public final class PetRelay {
                 && (owner == null || owner.equals(player.getUUID()))
                 && pokemon.getBattleId() == null && !pokemon.isBattling() && !pokemon.isBusy() && !pokemon.isEvolving()
                 && pokemon.getBeamMode() == 0 && !pokemon.isVehicle() && !pokemon.isPassenger() && pokemon.hurtTime == 0
-                && !aggressive(pokemon) && pokemon.distanceToSqr(player) <= REACH * REACH;
+                && !aggressive(pokemon) && !wildOffLimits(pokemon) && pokemon.distanceToSqr(player) <= REACH * REACH;
     }
 
     /**
@@ -300,7 +319,20 @@ public final class PetRelay {
 
     /** A wild alpha (synced, so the client knows it too). */
     public static boolean wildAlpha(PokemonEntity pokemon) {
-        return pokemon.getOwnerUUID() == null && pokemon.getEntityData().get(PokemonEntity.Companion.getIS_ALPHA());
+        return isWild(pokemon) && pokemon.getEntityData().get(PokemonEntity.Companion.getIS_ALPHA());
+    }
+
+    /**
+     * Nobody's: Cobblemon gives the entity the id of the player, the NPC trainer or the PC (a pastured one) it belongs to,
+     * and syncs it, so both sides agree.
+     */
+    public static boolean isWild(PokemonEntity pokemon) {
+        return pokemon.getOwnerUUID() == null;
+    }
+
+    /** A wild one while {@link HandsOnConfig#PET_WILD} is off here: no hand goes to it. */
+    private static boolean wildOffLimits(PokemonEntity pokemon) {
+        return !HandsOnConfig.PET_WILD.get() && isWild(pokemon);
     }
 
     /**

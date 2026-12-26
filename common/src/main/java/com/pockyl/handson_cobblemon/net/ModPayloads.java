@@ -23,9 +23,11 @@ public final class ModPayloads {
      * The payloads' version: sides of another version are refused at the join, whatever the mod's own version. Raised when a
      * payload's data changes and when a payload is added or removed, never for anything else.
      */
-    public static final String VERSION = "2";
+    public static final String VERSION = "3";
 
     private static Consumer<PetRelayPayload> petRelayHandler = payload -> {
+    };
+    private static Consumer<PetWildPayload> petWildHandler = payload -> {
     };
 
     public static final List<ToServer<?>> TO_SERVER = List.of(
@@ -39,6 +41,7 @@ public final class ModPayloads {
 
     public static final List<ToClient<?>> TO_CLIENT = List.of(
             new ToClient<>(PetRelayPayload.TYPE, PetRelayPayload.CODEC, payload -> petRelayHandler.accept(payload)),
+            new ToClient<>(PetWildPayload.TYPE, PetWildPayload.CODEC, payload -> petWildHandler.accept(payload)),
             new ToClient<>(FeedSync.Relay.TYPE, FeedSync.Relay.CODEC, FeedSync::receive),
             new ToClient<>(PokedexSync.Relay.TYPE, PokedexSync.Relay.CODEC, PokedexSync::receive));
 
@@ -48,6 +51,11 @@ public final class ModPayloads {
     /** The client's showing of another player's petting; set by the client setup. */
     public static void onPetRelay(Consumer<PetRelayPayload> handler) {
         petRelayHandler = handler;
+    }
+
+    /** The client's taking of the server's word on wild Pokemon; set by the client setup. */
+    public static void onPetWild(Consumer<PetWildPayload> handler) {
+        petWildHandler = handler;
     }
 
     public record ToServer<T extends CustomPacketPayload>(CustomPacketPayload.Type<T> type,
@@ -85,6 +93,19 @@ public final class ModPayloads {
 
         @Override
         public Type<PetRelayPayload> type() {
+            return TYPE;
+        }
+    }
+
+    /** Whether the server lets wild Pokemon be petted ({@code pet_wild} in its file): told at the join and on a change. */
+    public record PetWildPayload(boolean allowed) implements CustomPacketPayload {
+        public static final Type<PetWildPayload> TYPE = new Type<>(HandsOnCobblemon.id("touch_pet_wild"));
+        public static final StreamCodec<FriendlyByteBuf, PetWildPayload> CODEC = StreamCodec.composite(
+                ByteBufCodecs.BOOL, PetWildPayload::allowed,
+                PetWildPayload::new);
+
+        @Override
+        public Type<PetWildPayload> type() {
             return TYPE;
         }
     }

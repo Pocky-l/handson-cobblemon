@@ -54,10 +54,13 @@ public final class ModNetwork {
         client.sendToServer(payload);
     }
 
-    public static void sendToPlayer(ServerPlayer player, CustomPacketPayload payload) {
-        if (server.accepts(player, payload.type())) {
-            server.send(player, payload);
+    /** Whether it was sent: not to a fake player, nor to one whose client is not ready for it yet. */
+    public static boolean sendToPlayer(ServerPlayer player, CustomPacketPayload payload) {
+        if (!server.accepts(player, payload.type())) {
+            return false;
         }
+        server.send(player, payload);
+        return true;
     }
 
     /** To every player who may see {@code around}, the player itself included when it is one. */

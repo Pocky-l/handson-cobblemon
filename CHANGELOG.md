@@ -4,7 +4,10 @@ All notable changes to this mod are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.1.1] - Unreleased
+## [1.2.0] - Unreleased
+### Added
+- A new option, Pet wild Pokemon (`pet_wild`). Turn it off and only Pokemon with an owner can be petted. Off in a server's config file, it is off for everyone there.
+
 ### Fixed
 - With [Punchy!](https://www.curseforge.com/minecraft/mc-mods/punchy) you see one hand, not two, while you pet or feed a Pokemon, lay Poke Balls on the Healing Machine or hold the Pokedex. Punchy! lends its hands for it.
 - If you switch that off in Punchy!'s menu, or use a Punchy! too old to lend its hands, only Punchy!'s hands are seen and the Pokedex opens as Cobblemon's own screen.
@@ -15,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 - Needs [Diegesis](https://www.curseforge.com/minecraft/mc-mods/diegesis) 1.0.0-beta.33 or newer.
+- The server and every player need 1.2.0: a side with an older version is refused at the join with a message that says so.
 
 ## [1.1.0] - 2026-12-23
 ### Added

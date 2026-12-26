@@ -70,6 +70,8 @@
   "handson_cobblemon.config.others_pokedex.hint": "Игроки рядом тоже держат покедекс в руках",
   "handson_cobblemon.config.petting": "Поглаживание",
   "handson_cobblemon.config.petting.hint": "Клавиша использования пустой рукой гладит покемона",
+  "handson_cobblemon.config.pet_wild": "Гладить диких",
+  "handson_cobblemon.config.pet_wild.hint": "Диких покемонов тоже можно гладить, если сервер разрешает",
   "handson_cobblemon.config.come_to_hand": "Подходит к руке",
   "handson_cobblemon.config.come_to_hand.hint": "Покемон чуть дальше руки подходит, чтобы его погладили",
   "handson_cobblemon.config.feeding": "Давать с руки",

@@ -18,7 +18,7 @@ import java.util.function.Function;
  * What a player or a modpack can turn off or tune, in {@code config/handson_cobblemon.properties} (the same file on every
  * loader): read at startup, changed in game from the mod list's config button (on Fabric with Mod Menu). Every option is
  * read where it is used, so a change in game takes effect at once, except the stations, which are registered at startup.
- * On a server only {@link #COME_TO_HAND} matters: it decides for everybody there.
+ * On a server only {@link #PET_WILD} and {@link #COME_TO_HAND} matter: they decide for everybody there.
  */
 public final class HandsOnConfig {
     private static final String FILE = HandsOnCobblemon.MOD_ID + ".properties";
@@ -45,6 +45,8 @@ public final class HandsOnConfig {
             "the players around you are seen holding their Pokedex up in both hands.");
     public static final Option<Boolean> PETTING = toggle("petting", true,
             "Pokemon are petted by hand: the use key with an empty hand on a Pokemon.");
+    public static final Option<Boolean> PET_WILD = toggle("pet_wild", true,
+            "wild Pokemon are petted too. Off, only those with an owner. Off in a server's file, it is off for everyone there.");
     public static final Option<Boolean> COME_TO_HAND = toggle("come_to_hand", true,
             "a wild Pokemon or your own a little out of reach walks up to be petted. On a server, the server's file decides.");
     public static final Option<Boolean> FEEDING = toggle("feeding", true,

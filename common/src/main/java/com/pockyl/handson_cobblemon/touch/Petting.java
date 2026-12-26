@@ -162,6 +162,8 @@ public final class Petting {
     private static boolean hookSeen;
     /** The Pokemon the server would not let the hand onto (angry), and until when clicks on it start nothing. */
     private static int refusedId = -1;
+    /** The server's own {@link HandsOnConfig#PET_WILD}, told at the join. */
+    private static boolean serverPetsWild = true;
     private static float refusedUntil;
     /** How long (ticks) a refused Pokemon is not reached for again. */
     private static final float REFUSED_TICKS = 60.0F;
@@ -242,6 +244,7 @@ public final class Petting {
         boolean comingOut = comingOut(pokemon);
         String refused = !canPet(player) ? "the player cannot pet now"
                 : !canBePetted(pokemon) && !comingOut ? "the Pokemon cannot be petted now"
+                : !isAllowed(pokemon) ? "wild Pokemon are not petted"
                 : isRefused(pokemon) ? "the server refused it (angry)"
                 : player.isShiftKeyDown() && !sneakIsFree(player, pokemon) ? "sneak-use is Cobblemon's here" : null;
         if (refused != null) {
@@ -571,6 +574,7 @@ public final class Petting {
             slippedFrom = -1;
             // A waiting click holds its Pokemon and with it the world just left.
             pending = null;
+            serverPetsWild = true;
             return;
         }
         float now = now(0.0F);
@@ -622,7 +626,7 @@ public final class Petting {
                 gesture.walkedOff = true;
                 slip(minecraft, gesture, now);
             } else if (gesture.local) {
-                if (!canPet(minecraft.player) || minecraft.screen != null) {
+                if (!canPet(minecraft.player) || minecraft.screen != null || !isAllowed(pokemon)) {
                     gesture.breakOff(now);
                 } else if (!minecraft.options.keyUse.isDown()) {
                     gesture.letGo(now);
@@ -670,7 +674,7 @@ public final class Petting {
         if (!gesture.isReaching()) {
             return;
         }
-        boolean disturbed = player.hurtTime > 0 || !canBePetted(pokemon);
+        boolean disturbed = player.hurtTime > 0 || !canBePetted(pokemon) || !isAllowed(pokemon);
         if (disturbed) {
             VrPetting.stop();
         }
@@ -740,7 +744,7 @@ public final class Petting {
     private static void retryPending(Minecraft minecraft, float now) {
         PokemonEntity pokemon = pending;
         LocalPlayer player = minecraft.player;
-        if (now > pendingUntil || pokemon.isRemoved() || !canPet(player) || minecraft.screen != null
+        if (now > pendingUntil || pokemon.isRemoved() || !canPet(player) || minecraft.screen != null || !isAllowed(pokemon)
                 || !canBePetted(pokemon) && !comingOut(pokemon)) {
             pending = null;
             outcome("gave up waiting");
@@ -821,6 +825,18 @@ public final class Petting {
     private static boolean comingOut(PokemonEntity pokemon) {
         return pokemon.getBeamMode() == 1 && pokemon.isAlive() && !pokemon.isBattling() && !pokemon.isBattleClone()
                 && !pokemon.isEvolving() && !pokemon.isVehicle() && !pokemon.isPassenger();
+    }
+
+    /**
+     * Whether this player's hand may go to this Pokemon at all: to a wild one only while {@link HandsOnConfig#PET_WILD} is
+     * on, here and on the server. Not asked for other players' hands, which their own options and the server decide.
+     */
+    static boolean isAllowed(PokemonEntity pokemon) {
+        return !PetRelay.isWild(pokemon) || serverPetsWild && HandsOnConfig.on(HandsOnConfig.PET_WILD);
+    }
+
+    static void serverPetsWild(boolean allowed) {
+        serverPetsWild = allowed;
     }
 
     /** Whether the server would not take the hand on this Pokemon a moment ago. */

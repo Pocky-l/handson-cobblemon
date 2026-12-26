@@ -32,6 +32,11 @@ public final class TouchSync {
         }
     }
 
+    /** Whether the server lets wild Pokemon be petted. Call on the client thread. */
+    public static void receiveWild(boolean allowed) {
+        Petting.serverPetsWild(allowed);
+    }
+
     /**
      * Another player's gesture, as the server relayed it; or, with the local player's own id, the server refusing the
      * local hand on that Pokemon. Call on the client thread.
