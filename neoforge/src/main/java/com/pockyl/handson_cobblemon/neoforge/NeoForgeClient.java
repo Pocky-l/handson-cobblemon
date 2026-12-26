@@ -6,6 +6,7 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import com.pockyl.handson_cobblemon.client.ConfigScreen;
+import com.pockyl.handson_cobblemon.client.OtherHands;
 import com.pockyl.handson_cobblemon.client.vr.VrPokedex;
 import com.pockyl.handson_cobblemon.healing.VrPalm;
 import com.pockyl.handson_cobblemon.held.VrGive;
@@ -28,6 +29,7 @@ final class NeoForgeClient {
         });
         ModNetworkClient.init();
         VrParty.registerLook();
+        OtherHands.init();
         VrPetting.register();
         VrPokedex.register();
         VrGive.register();

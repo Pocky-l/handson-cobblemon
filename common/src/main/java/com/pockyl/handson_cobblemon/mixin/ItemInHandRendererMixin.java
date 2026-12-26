@@ -23,6 +23,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.pockyl.handson_cobblemon.client.HeldPokedex;
 import com.pockyl.handson_cobblemon.client.HeldPokedexRenderer;
+import com.pockyl.handson_cobblemon.client.OtherHands;
 
 /**
  * The Pokedex in the hand gets its displays drawn on it; while it is taken up (and while the use key is held on it, before
@@ -81,7 +82,7 @@ abstract class ItemInHandRendererMixin {
     @Inject(method = "renderHandsWithItems", at = @At("HEAD"), cancellable = true)
     private void handson_cobblemon$holdPokedex(float partialTicks, PoseStack poseStack, MultiBufferSource.BufferSource buffer,
                                                LocalPlayer player, int combinedLight, CallbackInfo ci) {
-        if (!HeldPokedex.isShown() && !HeldPokedex.pressing(player)) {
+        if (!HeldPokedex.isShown() && !HeldPokedex.pressing(player) || !OtherHands.mayDrawBoth()) {
             return;
         }
         float pitch = Mth.lerp(partialTicks, player.xRotO, player.getXRot());

@@ -90,7 +90,7 @@ public final class HeldPokedex {
      * taken up in the hands instead. One opened from a block, while the hands cannot be seen, or without Cobblemon's
      * model of the device, stays as it is. So does one opened in VR: with tracked hands {@link VrPokedex} has
      * taken it before this is asked; seated, the VR mod draws the hands itself and never asks for ours, so Cobblemon's own
-     * screen hangs before the player there and is worked by the controller's ray.
+     * screen hangs before the player there and is worked by the controller's ray. And one whose hands another mod keeps.
      */
     public static Screen hold(Screen screen) {
         if (!(screen instanceof PokedexGUI pokedex) || pokedex.getBlockPos() != null || !HandsOnConfig.on(HandsOnConfig.HELD_POKEDEX)) {
@@ -98,7 +98,7 @@ public final class HeldPokedex {
         }
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || !minecraft.options.getCameraType().isFirstPerson() || minecraft.options.hideGui
-                || WorldHands.isVr()) {
+                || WorldHands.isVr() || !OtherHands.canHoldPokedex()) {
             return screen;
         }
         InteractionHand hand = handOf(minecraft.player);
@@ -153,6 +153,13 @@ public final class HeldPokedex {
         pointerX = 0.0;
         pointerY = 0.0;
         pressed = false;
+    }
+
+    /** The hands could not be had: the Pokedex is gone from them at once, without its way back. */
+    static void vanish() {
+        open = null;
+        opening = false;
+        changedFrom = 0.0F;
     }
 
     /** The player moved the cursor over the device, clicked, scrolled or typed: the hands hold still for it. */

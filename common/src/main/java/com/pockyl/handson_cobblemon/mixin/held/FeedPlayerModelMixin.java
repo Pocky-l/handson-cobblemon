@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.pockyl.handson_cobblemon.held.FeedPose;
 
 /** Seen from outside, a feeding player holds the arm out to the Pokemon. */
-@Mixin(PlayerModel.class)
+@Mixin(value = PlayerModel.class, priority = 2400)
 abstract class FeedPlayerModelMixin {
     @Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At("TAIL"), require = 0)
     private void handson_cobblemon$holdOut(LivingEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks,

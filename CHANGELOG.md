@@ -4,6 +4,15 @@ All notable changes to this mod are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - Unreleased
+### Fixed
+- With [Punchy!](https://www.curseforge.com/minecraft/mc-mods/punchy) you see one hand, not two, while you pet or feed a Pokemon, lay Poke Balls on the Healing Machine or hold the Pokedex. Punchy! lends its hands for it.
+- If you switch that off in Punchy!'s menu, or use a Punchy! too old to lend its hands, only Punchy!'s hands are seen and the Pokedex opens as Cobblemon's own screen.
+- Emotes, parkour moves and player models of other mods are no longer bent out of shape while a player pets, feeds, heals or holds up the Pokedex.
+
+### Changed
+- Needs [Diegesis](https://www.curseforge.com/minecraft/mc-mods/diegesis) 1.0.0-beta.33 or newer.
+
 ## [1.1.0] - 2026-12-23
 ### Added
 - In VR ([Vivecraft](https://www.curseforge.com/minecraft/mc-mods/vivecraft)), played standing, the Pokedex opens in the air before you: either hand carries it, both pull it bigger, and a beam or a finger presses its buttons.

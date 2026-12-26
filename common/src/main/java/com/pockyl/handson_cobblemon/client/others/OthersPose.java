@@ -13,6 +13,7 @@ import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
+import com.pockyl.handson_cobblemon.client.OtherHands;
 import com.pockyl.handson_cobblemon.client.vr.SeenHands;
 
 /**
@@ -66,6 +67,9 @@ public final class OthersPose {
         seen.posed = false;
         if (SeenHands.areTracked(player)) {
             // The VR mod has the arms at the real hands, and the device is drawn at the one that holds it.
+            return;
+        }
+        if (OtherHands.haveBodyInScreen(player)) {
             return;
         }
         float phase = seen.phase(Util.getMillis());

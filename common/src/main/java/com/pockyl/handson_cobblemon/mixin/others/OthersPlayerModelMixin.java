@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.pockyl.handson_cobblemon.client.others.OthersPose;
 
 /** Seen from outside, a player holding the Pokedex up holds it before the chest in both hands. */
-@Mixin(PlayerModel.class)
+@Mixin(value = PlayerModel.class, priority = 2400)
 abstract class OthersPlayerModelMixin {
     @Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At("TAIL"), require = 0)
     private void handson_cobblemon$holdPokedexUp(LivingEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks,

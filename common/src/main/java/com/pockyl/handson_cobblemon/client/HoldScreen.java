@@ -94,6 +94,13 @@ final class HoldScreen extends Screen {
             onClose();
             return;
         }
+        if (!OtherHands.canHoldPokedex()) {
+            // Another mod keeps the hands: the same page goes on in Cobblemon's own screen.
+            PokedexScreens.letGo(pokedex);
+            game.setScreen(pokedex);
+            HeldPokedex.vanish();
+            return;
+        }
         if (typing()) {
             // Typing a W into the search must not walk on.
             WalkInput.release();

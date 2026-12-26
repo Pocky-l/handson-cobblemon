@@ -14,6 +14,7 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import com.pockyl.handson_cobblemon.client.vr.SeenHand;
+import com.pockyl.handson_cobblemon.client.OtherHands;
 import com.pockyl.handson_cobblemon.client.vr.SeenHands;
 
 /**
@@ -55,7 +56,7 @@ public final class HealingPose {
             return;
         }
         HealingDeal deal = HealingDeals.ofUser(player.getUUID());
-        if (deal == null || SeenHands.areTracked(player)) {
+        if (deal == null || SeenHands.areTracked(player) || OtherHands.haveBody(player)) {
             return;
         }
         float partialTick = HealingDeals.partialTick();

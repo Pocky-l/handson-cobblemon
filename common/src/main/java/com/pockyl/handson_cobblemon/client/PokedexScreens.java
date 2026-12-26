@@ -12,6 +12,7 @@ import com.cobblemon.mod.common.client.pokedex.PokedexType;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 
@@ -110,6 +111,23 @@ public final class PokedexScreens {
         SCREENS.clear();
         SHOWN_REVISION.clear();
         SHOWN_RECORD.clear();
+    }
+
+    /** This screen is shown as Cobblemon shows it, at the window's size: the displays get another one, on the same entry. */
+    static void letGo(Screen shown) {
+        SCREENS.entrySet().removeIf(kept -> {
+            if (kept.getValue() != shown) {
+                return false;
+            }
+            PokedexType type = kept.getKey();
+            ResourceLocation species = species(kept.getValue());
+            if (species != null) {
+                LAST_SPECIES.put(type, species);
+            }
+            SHOWN_REVISION.remove(type);
+            SHOWN_RECORD.remove(type);
+            return true;
+        });
     }
 
     private static void keep(PokedexType type, PokedexGUI screen) {

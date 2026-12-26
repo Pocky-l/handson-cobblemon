@@ -17,6 +17,7 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.phys.Vec3;
@@ -27,6 +28,7 @@ import org.joml.Vector3f;
 
 import com.pockyl.diegesis.api.client.WorldHands;
 
+import com.pockyl.handson_cobblemon.client.OtherHands;
 import com.pockyl.handson_cobblemon.mixin.touch.GameRendererAccessor;
 
 /**
@@ -65,10 +67,15 @@ public final class PetHand {
     }
 
     /**
-     * The player's own hand is on its way to a Pokemon, on it or coming back. Never in VR: no arm of ours is drawn there, and
-     * the game's pass for the hands is left as it is.
+     * The player's own hand is on its way to a Pokemon, on it or coming back, and it is ours to draw. Never in VR: no arm of ours
+     * is drawn there, and the game's pass for the hands is left as it is; so it is while another mod keeps the hand.
      */
     public static boolean isPetting() {
+        return reaches() && OtherHands.mayDraw(InteractionHand.MAIN_HAND);
+    }
+
+    /** The same, whoever draws the hand. */
+    public static boolean reaches() {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || !minecraft.player.getMainHandItem().isEmpty()) {
             return false;
@@ -91,6 +98,7 @@ public final class PetHand {
         Minecraft minecraft = Minecraft.getInstance();
         PetGesture gesture = Petting.of(player);
         if (gesture == null || !gesture.local || minecraft.level == null || player.isInvisible()
+                || !OtherHands.mayDraw(InteractionHand.MAIN_HAND)
                 || !(minecraft.level.getEntity(gesture.targetId) instanceof PokemonEntity pokemon)) {
             return false;
         }

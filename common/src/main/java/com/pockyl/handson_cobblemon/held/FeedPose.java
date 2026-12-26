@@ -12,6 +12,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
+import com.pockyl.handson_cobblemon.client.OtherHands;
 import com.pockyl.handson_cobblemon.client.vr.SeenHands;
 
 /**
@@ -38,7 +39,7 @@ public final class FeedPose {
         }
         FeedGesture gesture = Feeding.of(player);
         Minecraft minecraft = Minecraft.getInstance();
-        if (gesture == null || SeenHands.areTracked(player) || minecraft.level == null
+        if (gesture == null || SeenHands.areTracked(player) || OtherHands.haveBody(player) || minecraft.level == null
                 || !(minecraft.level.getEntity(gesture.targetId) instanceof PokemonEntity pokemon)) {
             return;
         }

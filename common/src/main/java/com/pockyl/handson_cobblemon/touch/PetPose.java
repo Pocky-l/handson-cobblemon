@@ -14,6 +14,7 @@ import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+import com.pockyl.handson_cobblemon.client.OtherHands;
 import com.pockyl.handson_cobblemon.client.vr.SeenHands;
 
 import java.util.Collections;
@@ -76,7 +77,7 @@ public final class PetPose {
         }
         PetGesture gesture = Petting.of(player);
         Minecraft minecraft = Minecraft.getInstance();
-        if (gesture == null || gesture.isByPalm() || SeenHands.areTracked(player) || minecraft.level == null
+        if (gesture == null || gesture.isByPalm() || SeenHands.areTracked(player) || OtherHands.haveBody(player) || minecraft.level == null
                 || !(minecraft.level.getEntity(gesture.targetId) instanceof PokemonEntity pokemon)) {
             return;
         }

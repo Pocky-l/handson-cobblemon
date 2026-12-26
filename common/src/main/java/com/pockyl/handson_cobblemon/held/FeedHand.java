@@ -29,6 +29,8 @@ import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+import com.pockyl.diegesis.api.client.WorldHands;
+import com.pockyl.handson_cobblemon.client.OtherHands;
 import com.pockyl.handson_cobblemon.mixin.held.FeedGameRendererAccessor;
 
 /**
@@ -73,12 +75,20 @@ public final class FeedHand {
     private FeedHand() {
     }
 
+    /** The player's own {@code hand} holds a treat out, or is on its way there or back, whoever draws it. */
+    public static boolean reaches(InteractionHand hand) {
+        Minecraft minecraft = Minecraft.getInstance();
+        FeedGesture gesture = minecraft.player == null ? null : Feeding.of(minecraft.player);
+        return gesture != null && gesture.local && gesture.hand == hand && !WorldHands.isVr();
+    }
+
     /** Draws the hand that feeds in place of the game's, false when there is nothing of ours to draw. */
     public static boolean render(AbstractClientPlayer player, InteractionHand hand, float partialTick, float equippedProgress,
                                  PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
         Minecraft minecraft = Minecraft.getInstance();
         FeedGesture gesture = Feeding.of(player);
         if (gesture == null || !gesture.local || gesture.hand != hand || minecraft.level == null || player.isInvisible()
+                || !OtherHands.mayDraw(hand)
                 || !(minecraft.level.getEntity(gesture.targetId) instanceof PokemonEntity pokemon)) {
             return false;
         }

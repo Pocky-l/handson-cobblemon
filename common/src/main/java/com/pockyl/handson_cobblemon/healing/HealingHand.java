@@ -15,6 +15,7 @@ import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+import com.pockyl.handson_cobblemon.client.OtherHands;
 import com.pockyl.handson_cobblemon.touch.PetBody;
 import com.pockyl.handson_cobblemon.touch.PetHand;
 
@@ -51,13 +52,24 @@ public final class HealingHand {
     private HealingHand() {
     }
 
+    /** The player's main hand deals the balls, or makes room for them, whoever draws it. Not a tracked hand (VR). */
+    public static boolean deals() {
+        Minecraft minecraft = Minecraft.getInstance();
+        HealingDeal deal = minecraft.player == null ? null : HealingDeals.ofUser(minecraft.player.getUUID());
+        if (deal == null || deal.palm != null) {
+            return false;
+        }
+        float now = HealingDeals.now(HealingDeals.partialTick());
+        return deal.up(now) > 0.0F || deal.itemDown(now) > 0.0F;
+    }
+
     /** Draws the main hand dealing in place of the game's; false when the game draws its own. */
     public static boolean render(AbstractClientPlayer player, float partialTick, float swingProgress, float equippedProgress,
                                  PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
         Minecraft minecraft = Minecraft.getInstance();
         HealingDeal deal = player == minecraft.player ? HealingDeals.ofUser(player.getUUID()) : null;
         // The balls of a tracked hand (VR) lie in the real one.
-        if (deal == null || deal.palm != null || player.isInvisible()) {
+        if (deal == null || deal.palm != null || player.isInvisible() || !OtherHands.mayDraw(InteractionHand.MAIN_HAND)) {
             return false;
         }
         float now = HealingDeals.now(partialTick);
@@ -89,7 +101,7 @@ public final class HealingHand {
     public static float itemDown(AbstractClientPlayer player, float partialTick) {
         Minecraft minecraft = Minecraft.getInstance();
         HealingDeal deal = player == minecraft.player ? HealingDeals.ofUser(player.getUUID()) : null;
-        return deal == null ? 0.0F : deal.itemDown(HealingDeals.now(partialTick));
+        return deal == null || !OtherHands.mayDraw(InteractionHand.MAIN_HAND) ? 0.0F : deal.itemDown(HealingDeals.now(partialTick));
     }
 
     /** The game's hand is being drawn again by this mod with the item lowered: no second look at it. */

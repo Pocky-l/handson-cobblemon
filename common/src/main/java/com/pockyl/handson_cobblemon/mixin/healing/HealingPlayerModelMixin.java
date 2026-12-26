@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.pockyl.handson_cobblemon.healing.HealingPose;
 
 /** Seen from outside, a player at a Healing Machine holds the main arm out to the tray and flicks each ball onto it. */
-@Mixin(PlayerModel.class)
+@Mixin(value = PlayerModel.class, priority = 2400)
 abstract class HealingPlayerModelMixin {
     @Inject(method = "setupAnim(Lnet/minecraft/world/entity/LivingEntity;FFFFF)V", at = @At("TAIL"), require = 0)
     private void handson_cobblemon$deal(LivingEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks,
