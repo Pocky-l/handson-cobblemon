@@ -4,6 +4,11 @@ All notable changes to this mod are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.1] - Unreleased
+### Fixed
+- With [Gnetum](https://modrinth.com/mod/gnetum) the screen no longer turns black when you hold up the Pokedex.
+- With a shader pack, the hand that pets a vanilla animal in [Hands-On Vanilla](https://www.curseforge.com/minecraft/mc-mods/hands-on-vanilla) no longer shows through the animal when both mods are installed.
+
 ## [1.2.0] - 2026-12-27
 ### Added
 - A new option, Pet wild Pokemon (`pet_wild`). Turn it off and only Pokemon with an owner can be petted. Off in a server's config file, it is off for everyone there.

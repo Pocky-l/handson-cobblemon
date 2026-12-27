@@ -17,7 +17,7 @@
   "client": [
     "GameRendererMixin",
     "GuiGraphicsMixin",
-    "GuiMixin",
+    "HeldHudMixin",
     "ItemInHandRendererMixin",
     "KeyboardInputMixin",
     "MinecraftMixin",

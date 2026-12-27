@@ -1,14 +1,13 @@
 package com.pockyl.handson_cobblemon.mixin.touch;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import com.pockyl.handson_cobblemon.touch.PetHand;
@@ -25,8 +24,11 @@ abstract class TouchIrisHandMixin {
         }
     }
 
-    /** Iris squeezes the hands' depth to an eighth, in front of the world; the petting hand keeps its true one. */
-    @ModifyConstant(method = "setupGlState", constant = @Constant(floatValue = 0.125F), remap = false, require = 0)
+    /**
+     * Iris squeezes the hands' depth to an eighth, in front of the world; the petting hand keeps its true one. Hands-On Vanilla does the
+     * same for its own petting: an expression value goes through both, a constant only one of them may modify.
+     */
+    @ModifyExpressionValue(method = "setupGlState", at = @At(value = "CONSTANT", args = "floatValue=0.125"), remap = false, require = 0)
     private float handson_cobblemon$petAmongTheWorld(float squeeze) {
         return PetHand.isAmongTheWorld() ? 1.0F : squeeze;
     }
