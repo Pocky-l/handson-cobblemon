@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [1.2.1] - Unreleased
 ### Fixed
 - With [Gnetum](https://modrinth.com/mod/gnetum) the screen no longer turns black when you hold up the Pokedex.
-- With a shader pack, the hand that pets a vanilla animal in [Hands-On Vanilla](https://www.curseforge.com/minecraft/mc-mods/hands-on-vanilla) no longer shows through the animal when both mods are installed.
+- With a shader pack, the hand that pets a vanilla animal in [Hands-On Vanilla](https://www.curseforge.com/minecraft/mc-mods/hands-on-vanilla) no longer shows through grass or anything else in front of it when both mods are installed.
 
 ## [1.2.0] - 2026-12-27
 ### Added
